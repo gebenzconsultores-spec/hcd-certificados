@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 
@@ -12,6 +12,19 @@ export default function EstudianteAcceso() {
   const [idEmpleado, setIdEmpleado] = useState('')
   const [password, setPassword] = useState('')
   const [verPass, setVerPass] = useState(false)
+
+  // Acceso precargado desde la página del grupo (hablandocondatos.com/acceso/...):
+  // llega como #u=ID&p=CONTRASEÑA. Va en el fragmento, así que no se envía a ningún servidor.
+  // Solo rellena los campos; la persona sigue pulsando "Entrar". Después se borra de la barra de direcciones.
+  useEffect(() => {
+    if (!window.location.hash || window.location.hash.length < 3) return
+    const datos = new URLSearchParams(window.location.hash.slice(1))
+    const u = datos.get('u')
+    const p = datos.get('p')
+    if (u) setIdEmpleado(u.slice(0, 60))
+    if (p) setPassword(p.slice(0, 80))
+    if (u || p) window.history.replaceState(null, '', window.location.pathname + window.location.search)
+  }, [])
 
   async function loginConID() {
     if (!idEmpleado) return
