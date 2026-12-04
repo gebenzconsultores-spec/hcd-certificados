@@ -50,7 +50,6 @@ const Auditoria = cargar(() => import('./pages/Auditoria.jsx'))
 const AdminCotizaciones = cargar(() => import('./pages/AdminCotizaciones.jsx'))
 const RentaPlataforma = cargar(() => import('./pages/RentaPlataforma.jsx'))
 const AdminVentas = cargar(() => import('./pages/AdminVentas.jsx'))
-const AdminMicrocursos = cargar(() => import('./pages/AdminMicrocursos.jsx'))
 const AdminEquipo = cargar(() => import('./pages/AdminEquipo.jsx'))
 const AdminPrecios = cargar(() => import('./pages/AdminPrecios.jsx'))
 const AdminCompras = cargar(() => import('./pages/AdminCompras.jsx'))
@@ -106,7 +105,6 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <Route path="participantes" element={<Participantes />} />
             <Route path="certificados" element={<Certificados />} />
             <Route path="auditoria" element={<Auditoria />} />
-            <Route path="microcursos" element={<AdminMicrocursos />} />
             <Route path="proximos" element={<AdminProximosCursos />} />
             <Route path="confirmados" element={<AdminCursosConfirmados />} />
             <Route path="empresas" element={<Empresas />} />

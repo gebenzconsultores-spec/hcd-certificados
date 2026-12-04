@@ -189,7 +189,7 @@ function BotonAccion({ a, onClick, deshabilitado }) {
 }
 
 // Botón flotante + panel lateral, para usar el asistente desde cualquier pantalla.
-export function LanzadorAsistente({ rol, ctx, abajo = 24 }) {
+export function LanzadorAsistente({ rol, ctx, abajo = 24, bloqueado = false, onBloqueado }) {
   const [abierto, setAbierto] = useState(false)
   const [montado, setMontado] = useState(false)
   useEffect(() => {
@@ -202,8 +202,9 @@ export function LanzadorAsistente({ rol, ctx, abajo = 24 }) {
     <>
       {!abierto && (
         <button type="button" className="asis-lanzador" style={{ bottom: `calc(${abajo}px + env(safe-area-inset-bottom, 0px))` }}
-          onClick={() => { setMontado(true); setAbierto(true) }} aria-label="Abrir Asistente HCD">
-          <IconoChispa /><span>Asistente HCD</span>
+          onClick={() => { if (bloqueado) { onBloqueado?.(); return } setMontado(true); setAbierto(true) }}
+          aria-label={bloqueado ? 'Asistente HCD: incluido en la membresía' : 'Abrir Asistente HCD'}>
+          <IconoChispa /><span>Asistente HCD</span>{bloqueado && <span className="asis-premium">Miembros</span>}
         </button>
       )}
       {montado && (

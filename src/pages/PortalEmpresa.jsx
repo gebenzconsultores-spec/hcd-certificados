@@ -442,7 +442,7 @@ function TabResumen({ empresa, empleados, asignaciones, certificados, cursos }) 
           <div style={{ fontSize: 32, marginBottom: 12 }}>👋</div>
           <h3 style={{ fontSize: 17, fontWeight: 700, color: '#1e293b', marginBottom: 8 }}>¡Empieza registrando a tu personal!</h3>
           <p style={{ color: '#64748b', fontSize: 14, marginBottom: 16 }}>
-            Ve a la pestaña <strong>Empleados</strong>, regístralos, y luego asígnales el microcurso gratuito de <strong>Principios de Calidad</strong> para que veas cómo funciona.
+            Ve a la pestaña <strong>Empleados</strong>, regístralos, y luego y pídele al <strong>Asistente HCD</strong> que te ayude a cargarlos desde Excel o a cotizar su capacitación.
           </p>
         </div>
       )}
@@ -874,11 +874,11 @@ function ModalEditarEmpleado({ empleado, onGuardar, onClose }) {
   )
 }
 
-// ─── TAB CURSOS Y MICROCREDENCIALES ───────────────────────────
+// ─── TAB CURSOS ───────────────────────────
 function TabCursos({ empresa, cursos, microcursos, empleados, recargar }) {
   const [modalAsignar, setModalAsignar] = useState(null)
   const [modalCompra, setModalCompra] = useState(null)
-  const [vista, setVista] = useState('cursos') // 'cursos' o 'microcredenciales'
+  const vista = 'cursos'
   const [familiaAbierta, setFamiliaAbierta] = useState('todas')
   const [buscaCurso, setBuscaCurso] = useState('')
 
@@ -900,8 +900,7 @@ function TabCursos({ empresa, cursos, microcursos, empleados, recargar }) {
     <div>
       {/* Sub-pestañas */}
       <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
-        <button onClick={() => setVista('cursos')} style={{ background: vista === 'cursos' ? '#8B1A1A' : '#f1f5f9', color: vista === 'cursos' ? '#fff' : '#475569', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>📚 Cursos</button>
-        <button onClick={() => setVista('microcredenciales')} style={{ background: vista === 'microcredenciales' ? '#8B1A1A' : '#f1f5f9', color: vista === 'microcredenciales' ? '#fff' : '#475569', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>⚡ Microcredenciales</button>
+        <a href="/campus" target="_blank" rel="noopener noreferrer" style={{ background: '#fff', color: '#8B1A1A', border: '1px solid #8B1A1A', borderRadius: 10, padding: '8px 16px', fontSize: 13, fontWeight: 700, textDecoration: 'none' }}>Cursos en línea del Campus</a>
       </div>
 
       {vista === 'cursos' ? (
@@ -1482,7 +1481,7 @@ function TabAsignaciones({ asignaciones, empleados, empresa, recargar }) {
         <table style={{ width: '100%', borderCollapse: 'collapse' }}>
           <thead>
             <tr style={{ background: '#f8f9fb' }}>
-              {['Clave', 'Empleado', 'Curso / Microcurso', 'Tipo', 'Fecha', 'Estado', 'Gestionar'].map(h => (
+              {['Clave', 'Empleado', 'Curso', 'Tipo', 'Fecha', 'Estado', 'Gestionar'].map(h => (
                 <th key={h} style={{ padding: '11px 16px', textAlign: 'left', color: '#64748b', fontSize: 11, letterSpacing: .5 }}>{h}</th>
               ))}
             </tr>

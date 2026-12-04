@@ -78,3 +78,15 @@
 @media (prefers-reduced-motion: reduce) {
   .cr-legado input, .cr-legado select, .cr-legado textarea, .cr-legado button, .cr-legado a, .cr-legado tbody tr { transition: none !important; }
 }
+
+/* Encabezados de sección consistentes dentro del panel */
+.cr-legado > div > div > h1:first-child, .cr-legado h1[style*="font-size: 24px"], .cr-legado h1[style*="font-size: 22px"] { font-size: clamp(26px, 3vw, 34px) !important; font-weight: 800 !important; letter-spacing: -.02em; line-height: 1.1; }
+.cr-legado h1 + p { color: var(--cr-suave) !important; }
+/* Tarjetas de métricas heredadas: cifras con la tipografía del sistema */
+.cr-legado div[style*="font-size: 28px"][style*="font-weight: 800"], .cr-legado div[style*="font-size: 32px"][style*="font-weight: 800"] { font-family: var(--cr-titulo); letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+/* Tablas heredadas: encabezado limpio y filas con aire */
+.cr-legado table thead tr { background: transparent !important; }
+.cr-legado table thead th { font-size: 12px !important; letter-spacing: .02em; border-bottom: 1px solid var(--cr-linea) !important; background: rgba(255,255,255,.6) !important; }
+.cr-legado table td { border-color: var(--cr-linea) !important; }
+/* Chips/etiquetas redondeadas de estado */
+.cr-legado span[style*="border-radius: 20px"], .cr-legado span[style*="border-radius: 12px"][style*="font-size: 11px"] { border-radius: 999px !important; font-weight: 700 !important; }

@@ -11,7 +11,7 @@ const hoyISO = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America
 const MOD = { online: 'En línea', zoom: 'En línea (Zoom)', presencial: 'Presencial', hibrido: 'Híbrido' }
 
 // Parte superior del panel del estudiante: próximo curso, cinta y cursos autogestivos.
-export default function PanelInicioEstudiante({ estudiante, certificados, conMembresia }) {
+export default function PanelInicioEstudiante({ estudiante, certificados, conMembresia, onVerMembresia }) {
   const [proximo, setProximo] = useState(undefined) // undefined = cargando, null = no hay
   const [niveles, setNiveles] = useState(null)
   const [autos, setAutos] = useState(null)
@@ -61,6 +61,7 @@ export default function PanelInicioEstudiante({ estudiante, certificados, conMem
 
   return (
     <div className="est-inicio">
+      <Impulso conMembresia={conMembresia} cursos={autos} inscripciones={inscripciones} onVerMembresia={onVerMembresia} />
       <div className="est-inicio-fila">
         <ProximoCurso proximo={proximo} />
         {cinta ? <TarjetaCinta info={cinta} niveles={niveles} /> : <div className="cr-vidrio-fuerte est-hueco" />}
@@ -172,6 +173,39 @@ function CursosCampus({ cursos, inscripciones, progreso, estudiante, onCambio })
           </div>
         </div>
       )}
+    </section>
+  )
+}
+
+// Lo que más le conviene al alumno: hacerse miembro (incluye el Asistente HCD) o tomar un curso del Campus.
+function Impulso({ conMembresia, cursos, inscripciones, onVerMembresia }) {
+  const inscritos = new Set((inscripciones || []).map(i => i.autogestivo_id))
+  const recomendado = (cursos || []).find(c => !inscritos.has(c.id) && c.precio !== null && c.precio !== undefined) || (cursos || []).find(c => !inscritos.has(c.id))
+  return (
+    <section className="imp" aria-label="Recomendado para ti">
+      {!conMembresia && (
+        <article className="imp-miembro">
+          <span className="imp-etiqueta">Membresía HCD</span>
+          <h2 className="imp-titulo">Hazte miembro y aprende con tu propio asistente</h2>
+          <ul className="imp-lista">
+            <li>Asistente HCD con IA: te recuerda exámenes, descarga tus constancias y resuelve tus dudas</li>
+            <li>Descarga ilimitada de tus constancias en PDF</li>
+            <li>Tokens de regalo cada mes para canjear</li>
+          </ul>
+          <button type="button" className="imp-btn" onClick={onVerMembresia}>Conoce los planes</button>
+        </article>
+      )}
+      <article className={`imp-campus cr-vidrio-fuerte${conMembresia ? ' imp-ancho' : ''}`}>
+        <span className="imp-etiqueta imp-etiqueta-clara">Campus en línea</span>
+        <h2 className="cr-titulo" style={{ fontSize: 22, margin: 0 }}>{recomendado ? `Te recomendamos: ${recomendado.titulo}` : 'Toma un curso a tu ritmo'}</h2>
+        <p className="cr-suave" style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>
+          {recomendado?.subtitulo || 'Videos, manuales, actividades, un caso resuelto y constancia con QR al aprobar el examen.'}
+        </p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 'auto' }}>
+          {recomendado && <a className="cr-btn" href={`/campus/${recomendado.slug || recomendado.id}`}>Ver el curso</a>}
+          <a className="cr-btn-sec" href="/campus">Todos los cursos</a>
+        </div>
+      </article>
     </section>
   )
 }

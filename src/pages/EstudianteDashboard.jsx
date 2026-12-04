@@ -200,7 +200,7 @@ export default function EstudianteDashboard() {
           </div>
         </div>
 
-        {!loading && <PanelInicioEstudiante estudiante={estudiante} certificados={certificados} conMembresia={conMembresia} />}
+        {!loading && <PanelInicioEstudiante estudiante={estudiante} certificados={certificados} conMembresia={conMembresia} onVerMembresia={() => setVerBeneficios(true)} />}
 
         {/* Stats */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 14, marginBottom: 28 }}>
@@ -417,7 +417,7 @@ export default function EstudianteDashboard() {
       <div style={{ textAlign: 'center', padding: '20px 0 10px', borderTop: '1px solid #f1f5f9', marginTop: 24 }}>
         <LinkTerminos />
       </div>
-      <LanzadorAsistente rol="estudiante" ctx={ctxAsistente} abajo={84} />
+      <LanzadorAsistente rol="estudiante" ctx={ctxAsistente} abajo={84} bloqueado={!conMembresia} onBloqueado={() => setVerBeneficios(true)} />
     </div>
   )
 }
@@ -609,7 +609,7 @@ function RecompensasTab({ estudiante, onActualizado }) {
               <div style={{ fontSize: 12, color: '#8B1A1A', fontWeight: 700, marginBottom: 8 }}>🎁 {plan.tokens_mensuales} tokens de regalo cada mes</div>
             )}
             <div style={{ fontSize: 12, color: '#166534', fontWeight: 600, marginBottom: 14, lineHeight: 1.6 }}>
-              📜 Descarga de tus constancias en PDF<br />⚡ Acceso a microcredenciales (próximamente)
+              📜 Descarga ilimitada de tus constancias en PDF<br />🤖 Asistente HCD incluido
             </div>
             <button onClick={() => setModalMembresia(plan)} style={{ width: '100%', background: '#8B1A1A', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 0', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
               Solicitar membresía

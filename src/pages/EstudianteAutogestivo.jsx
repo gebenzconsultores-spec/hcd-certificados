@@ -169,7 +169,7 @@ function Contenido({ l, curso, progreso, listoParaExamen, faltan, guardando, onC
   )
 
   const video = l.video_url ? <Video url={l.video_url} titulo={l.titulo} /> : (l.tipo === 'video' ? <div className="est-video est-video-vacio">El video de esta lección estará disponible muy pronto.</div> : null)
-  const material = l.archivo_url ? <a className="cr-btn-sec" href={l.archivo_url} target="_blank" rel="noopener noreferrer" style={{ marginTop: 14 }}>{l.tipo === 'archivo' ? 'Descargar manual' : 'Descargar material'}</a>
+  const material = l.archivo_url ? <a className="cr-btn-sec" href={l.archivo_url} target="_blank" rel="noopener noreferrer" style={{ marginTop: 14 }}>{l.tipo === 'archivo' ? 'Descargar manual' : /\.xlsx?$/i.test(l.archivo_url) ? 'Descargar formato (Excel)' : 'Descargar material'}</a>
     : l.tipo === 'archivo' ? <p className="cr-suave" style={{ marginTop: 14 }}>El archivo estará disponible muy pronto.</p> : null
 
   if (l.tipo === 'caso') {
@@ -177,7 +177,7 @@ function Contenido({ l, curso, progreso, listoParaExamen, faltan, guardando, onC
     return (
       <>
         {video}
-        <div className="est-contenido cr-vidrio-fuerte"><strong>Planteamiento</strong><br />{l.contenido}</div>
+        <div className="est-contenido cr-vidrio-fuerte"><strong>Planteamiento</strong><br /><TextoConLigas texto={l.contenido} /></div>
         {material}
         <div className="est-contenido cr-vidrio-fuerte" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <label htmlFor="caso-resp" style={{ fontWeight: 700 }}>Tu solución</label>
@@ -186,7 +186,7 @@ function Contenido({ l, curso, progreso, listoParaExamen, faltan, guardando, onC
           {texto.trim().length < 20 && !enviado && <span className="cr-suave" style={{ fontSize: 13 }}>Escribe al menos un par de líneas para ver la resolución.</span>}
         </div>
         {enviado && l.resolucion && (
-          <div className="est-contenido est-resolucion"><strong>Resolución del caso</strong><br />{l.resolucion}</div>
+          <div className="est-contenido est-resolucion"><strong>Resolución del caso</strong><br /><TextoConLigas texto={l.resolucion} /></div>
         )}
       </>
     )
@@ -197,7 +197,7 @@ function Contenido({ l, curso, progreso, listoParaExamen, faltan, guardando, onC
     return (
       <>
         {video}
-        {l.contenido && <div className="est-contenido cr-vidrio-fuerte"><strong>Instrucciones</strong><br />{l.contenido}</div>}
+        {l.contenido && <div className="est-contenido cr-vidrio-fuerte"><strong>Instrucciones</strong><br /><TextoConLigas texto={l.contenido} /></div>}
         {material}
         <div className="est-contenido cr-vidrio-fuerte" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <label htmlFor="act-resp" style={{ fontWeight: 700 }}>Tus resultados o conclusiones</label>
@@ -211,10 +211,18 @@ function Contenido({ l, curso, progreso, listoParaExamen, faltan, guardando, onC
   return (
     <>
       {video}
-      {l.contenido && <div className="est-contenido cr-vidrio-fuerte">{l.contenido}</div>}
+      {l.contenido && <div className="est-contenido cr-vidrio-fuerte"><TextoConLigas texto={l.contenido} /></div>}
       {material}
     </>
   )
+}
+
+// Convierte las URLs y rutas /campus/... del texto en ligas que se pueden abrir
+export function TextoConLigas({ texto }) {
+  const partes = String(texto || '').split(/(https?:\/\/[^\s)]+|\/campus\/[^\s)]+)/g)
+  return partes.map((p, i) => /^(https?:\/\/|\/campus\/)/.test(p)
+    ? <a key={i} href={p} target="_blank" rel="noopener noreferrer" style={{ color: '#8B1A1A', fontWeight: 600, overflowWrap: 'anywhere' }}>{p.startsWith('/campus/') ? p.split('/').pop() : p.replace(/^https?:\/\/(www\.)?/, '')}</a>
+    : p)
 }
 
 function Video({ url, titulo }) {

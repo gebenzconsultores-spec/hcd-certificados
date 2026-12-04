@@ -163,7 +163,7 @@ export default function EmpresaAcceso() {
 
               <div style={{ marginTop: 24, padding: '14px 16px', background: '#f0fdf4', borderRadius: 10, border: '1px solid #bbf7d0' }}>
                 <p style={{ color: '#15803d', fontSize: 12, lineHeight: 1.5 }}>
-                  ✨ <strong>Prueba gratuita:</strong> Registra a tus empleados, asígnales el microcurso de Principios de Calidad, descarga certificados y prueba el Asistente HCD. Sin compromiso.
+                  ✨ <strong>Prueba gratuita:</strong> Registra a tus empleados, consulta sus constancias, conoce el Campus en línea y prueba el Asistente HCD. Sin compromiso.
                 </p>
               </div>
             </div>
