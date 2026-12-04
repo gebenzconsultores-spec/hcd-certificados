@@ -3,6 +3,7 @@ import Notificaciones from './Notificaciones.jsx'
 import { useAuth } from '../hooks/useAuth.jsx'
 import { logout } from '../lib/supabase'
 import { useEffect, useState, Suspense } from 'react'
+import { LanzadorAsistente } from '../asistente/Asistente.jsx'
 
 const NAV = [
   { to: '/admin', label: 'Dashboard', icon: '◉', end: true },
@@ -21,6 +22,7 @@ const NAV = [
   { to: '/admin/precios', label: 'Precios y catálogo', icon: '🏷️' },
   { to: '/admin/cotizaciones', label: 'Cotizaciones', icon: '💼' },
   { to: '/admin/cotizador-config', label: 'Config. cotizador', icon: '⚙️' },
+  { to: '/admin/solicitudes', label: 'Solicitudes del asistente', icon: '💬' },
   { to: '/admin/cotizador-especial', label: 'Cotizador especial', icon: '✨' },
   { to: '/admin/compras', label: 'Compras y solicitudes', icon: '🎫' },
   { to: '/admin/seguimiento', label: 'Seguimiento comercial', icon: '🔭' },
@@ -63,6 +65,8 @@ export default function AdminLayout() {
 
   if (!ses) return null
 
+  const ctxAsistente = { irA: destino => navigate(destino) }
+
   const navLinks = (
     <>
       {NAV.map((item, i) => {
@@ -86,12 +90,6 @@ export default function AdminLayout() {
           </NavLink>
         )
       })}
-      <div style={{ marginTop: 12, padding: '0 4px' }}>
-        <a href="/cotizar" target="_blank"
-          style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '9px 12px', borderRadius: 8, background: '#f9f0f0', border: '1px solid #fecaca', textDecoration: 'none', color: '#8B1A1A', fontSize: 12, fontWeight: 600 }}>
-          🔗 Ver cotizador público
-        </a>
-      </div>
     </>
   )
 
@@ -112,8 +110,8 @@ export default function AdminLayout() {
   // ── Versión MÓVIL: barra arriba + menú desplegable hacia abajo ──
   if (isMobile) {
     return (
-      <div style={{ minHeight: '100vh', background: '#f8f9fb' }}>
-        <div style={{ position: 'sticky', top: 0, zIndex: 100, background: '#fff', borderBottom: '1px solid #e2e8f0', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+      <div className="cr-fondo cr-claro">
+        <div style={{ position: 'sticky', top: 0, zIndex: 100, background: 'var(--cr-vidrio-fuerte)', backdropFilter: 'blur(30px)', WebkitBackdropFilter: 'blur(30px)', borderBottom: '1px solid var(--cr-linea)', padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
             <button onClick={() => setMenuOpen(o => !o)} aria-label="Menú"
               style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: '6px 12px', fontSize: 18, cursor: 'pointer', lineHeight: 1, color: '#8B1A1A' }}>
@@ -139,21 +137,22 @@ export default function AdminLayout() {
         <div style={{ padding: '14px 14px 28px', overflowX: 'auto' }}>
           {loading && <BarraCarga />}{loading && tardando && <AvisoLento enLinea />}<Suspense fallback={<div style={{ color: '#94a3b8', fontSize: 13, padding: 30 }}>Cargando sección...</div>}><Outlet /></Suspense>
         </div>
+        <LanzadorAsistente rol="admin" ctx={ctxAsistente} />
       </div>
     )
   }
 
   // ── Versión ESCRITORIO: sidebar fijo de siempre ──
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: '#f8f9fb' }}>
-      <aside style={{ width: 240, background: '#fff', borderRight: '1px solid #e2e8f0', display: 'flex', flexDirection: 'column', position: 'fixed', top: 0, left: 0, height: '100vh', overflowY: 'auto' }}>
+    <div className="cr-fondo cr-claro" style={{ display: 'flex' }}>
+      <aside style={{ width: 240, background: 'var(--cr-vidrio-fuerte)', backdropFilter: 'blur(40px)', WebkitBackdropFilter: 'blur(40px)', zIndex: 20, borderRight: '1px solid var(--cr-linea)', display: 'flex', flexDirection: 'column', position: 'fixed', top: 0, left: 0, height: '100vh', overflowY: 'auto' }}>
         <div style={{ padding: '20px 20px 16px', borderBottom: '1px solid #e2e8f0' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <div style={{ width: 32, height: 32, background: '#8B1A1A', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
               <div style={{ width: 10, height: 10, background: '#fff', borderRadius: '50%' }} />
             </div>
             <div>
-              <div style={{ color: '#8B1A1A', fontWeight: 800, fontSize: 12, lineHeight: 1 }}>Hablando con Datos</div>
+              <div style={{ color: 'var(--cr-ink)', fontFamily: 'var(--cr-titulo)', fontWeight: 800, fontSize: 13, lineHeight: 1 }}>Hablando con Datos</div>
               <div style={{ color: '#94a3b8', fontSize: 10, marginTop: 2 }}>Panel Administrador</div>
             </div>
           </div>
@@ -162,7 +161,7 @@ export default function AdminLayout() {
         {footer}
       </aside>
 
-      <main style={{ flex: 1, marginLeft: 240, minHeight: '100vh' }}>
+      <main style={{ flex: 1, marginLeft: 240, minHeight: '100vh', minWidth: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', padding: '16px 32px 0' }}>
           <Notificaciones />
         </div>
@@ -170,6 +169,7 @@ export default function AdminLayout() {
           {loading && <BarraCarga />}{loading && tardando && <AvisoLento enLinea />}<Suspense fallback={<div style={{ color: '#94a3b8', fontSize: 13, padding: 30 }}>Cargando sección...</div>}><Outlet /></Suspense>
         </div>
       </main>
+      <LanzadorAsistente rol="admin" ctx={ctxAsistente} />
     </div>
   )
 }

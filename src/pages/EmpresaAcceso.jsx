@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { AccesoCristal, estiloCampo, estiloLabel } from '../components/Cristal.jsx'
 
 const WA_SOPORTE = '522223549353'
 const COMO_LLEGO_OPCIONES = [
@@ -131,26 +132,15 @@ export default function EmpresaAcceso() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: 'linear-gradient(160deg,#fff,#fef5f5)', display: 'flex', flexDirection: 'column' }}>
-      {/* Header */}
-      <header style={{ padding: '20px 32px', display: 'flex', alignItems: 'center', gap: 12 }}>
-        <button onClick={() => navigate('/')} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 14 }}>← Inicio</button>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 8 }}>
-          <div style={{ width: 8, height: 8, background: '#8B1A1A', borderRadius: '50%' }} />
-          <span style={{ color: '#8B1A1A', fontWeight: 800, fontSize: 14 }}>Hablando con Datos</span>
-        </div>
-      </header>
+    <AccesoCristal actual="/empresa/acceso" ancho={480}>
 
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 24px' }}>
-        <div style={{ width: 460, maxWidth: '100%' }}>
 
           {/* ELEGIR MODO */}
           {modo === 'elegir' && (
-            <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 18, padding: '36px 40px' }}>
+            <div>
               <div style={{ textAlign: 'center', marginBottom: 28 }}>
-                <div style={{ fontSize: 40, marginBottom: 12 }}>🏢</div>
-                <h1 style={{ fontSize: 22, fontWeight: 800, color: '#1e293b' }}>Portal de Empresa</h1>
-                <p style={{ color: '#64748b', fontSize: 14, marginTop: 6 }}>Elige cómo deseas acceder</p>
+                                <h1 className="cr-titulo" style={{ fontSize: 26 }}>Portal de Empresa</h1>
+                <p style={{ color: 'var(--cr-suave)', fontSize: 14, marginTop: 6 }}>Elige cómo deseas acceder</p>
               </div>
 
               <button onClick={() => setModo('login')}
@@ -163,7 +153,7 @@ export default function EmpresaAcceso() {
               </button>
 
               <button onClick={() => setModo('registro')}
-                style={{ width: '100%', background: '#fff', color: '#8B1A1A', border: '2px solid #8B1A1A', borderRadius: 12, padding: '16px', fontSize: 15, fontWeight: 700, cursor: 'pointer', textAlign: 'left', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                style={{ width: '100%', background: 'transparent', color: 'var(--cr-ink)', border: '2px solid #8B1A1A', borderRadius: 12, padding: '16px', fontSize: 15, fontWeight: 700, cursor: 'pointer', textAlign: 'left', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
                   <div>Quiero probar la plataforma</div>
                   <div style={{ fontSize: 12, fontWeight: 400, opacity: .85, marginTop: 2 }}>30 días gratis con todo incluido</div>
@@ -173,7 +163,7 @@ export default function EmpresaAcceso() {
 
               <div style={{ marginTop: 24, padding: '14px 16px', background: '#f0fdf4', borderRadius: 10, border: '1px solid #bbf7d0' }}>
                 <p style={{ color: '#15803d', fontSize: 12, lineHeight: 1.5 }}>
-                  ✨ <strong>Prueba gratuita:</strong> Registra a tus empleados, asígnales el microcurso de Principios de Calidad, descarga certificados y explora el cotizador. Sin compromiso.
+                  ✨ <strong>Prueba gratuita:</strong> Registra a tus empleados, asígnales el microcurso de Principios de Calidad, descarga certificados y prueba el Asistente HCD. Sin compromiso.
                 </p>
               </div>
             </div>
@@ -181,10 +171,10 @@ export default function EmpresaAcceso() {
 
           {/* LOGIN CON ID */}
           {modo === 'login' && (
-            <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 18, padding: '36px 40px' }}>
+            <div>
               <button onClick={() => { setModo('elegir'); setError('') }} style={backBtn}>← Volver</button>
-              <h1 style={{ fontSize: 22, fontWeight: 800, color: '#1e293b', marginBottom: 4 }}>Acceso de cliente</h1>
-              <p style={{ color: '#64748b', fontSize: 14, marginBottom: 24 }}>Ingresa con tu ID de empresa</p>
+              <h1 className="cr-titulo" style={{ fontSize: 26, marginBottom: 4 }}>Acceso de cliente</h1>
+              <p style={{ color: 'var(--cr-suave)', fontSize: 14, marginBottom: 24 }}>Ingresa con tu ID de empresa</p>
 
               {error && <div style={errBox}>{error}</div>}
 
@@ -214,10 +204,10 @@ export default function EmpresaAcceso() {
 
           {/* REGISTRO INVITADO */}
           {modo === 'registro' && (
-            <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 18, padding: '32px 36px', maxHeight: '85vh', overflowY: 'auto' }}>
+            <div style={{ maxHeight: '70vh', overflowY: 'auto', paddingRight: 4 }}>
               <button onClick={() => { setModo('elegir'); setError('') }} style={backBtn}>← Volver</button>
-              <h1 style={{ fontSize: 22, fontWeight: 800, color: '#1e293b', marginBottom: 4 }}>Prueba gratuita 30 días</h1>
-              <p style={{ color: '#64748b', fontSize: 14, marginBottom: 20 }}>Registra tu empresa y empieza a explorar</p>
+              <h1 className="cr-titulo" style={{ fontSize: 26, marginBottom: 4 }}>Prueba gratuita 30 días</h1>
+              <p style={{ color: 'var(--cr-suave)', fontSize: 14, marginBottom: 20 }}>Registra tu empresa y empieza a explorar</p>
 
               {error && <div style={errBox}>{error}</div>}
 
@@ -248,7 +238,6 @@ export default function EmpresaAcceso() {
               </select>
 
               <label style={lbl}>Crea una contraseña *</label>
-              <label style={lbl}>Contraseña para el portal</label>
               <div style={{ position: 'relative' }}>
                 <input type={showPwdReg ? 'text' : 'password'} value={reg.password} onChange={e => r('password')(e.target.value)} placeholder="Para futuros accesos" style={{ ...inp, paddingRight: 44 }} />
                 <button type="button" onClick={() => setShowPwdReg(p => !p)} tabIndex={-1}
@@ -271,10 +260,10 @@ export default function EmpresaAcceso() {
 
           {/* PANTALLA DE ÉXITO CON ID */}
           {modo === 'exito' && credenciales && (
-            <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 18, padding: '36px 40px', textAlign: 'center' }}>
+            <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: 48, marginBottom: 16 }}>🎉</div>
-              <h1 style={{ fontSize: 22, fontWeight: 800, color: '#1e293b', marginBottom: 8 }}>¡Registro exitoso!</h1>
-              <p style={{ color: '#64748b', fontSize: 14, marginBottom: 24 }}>Tu prueba de 30 días ha comenzado</p>
+              <h1 className="cr-titulo" style={{ fontSize: 26, marginBottom: 8 }}>¡Registro exitoso!</h1>
+              <p style={{ color: 'var(--cr-suave)', fontSize: 14, marginBottom: 24 }}>Tu prueba de 30 días ha comenzado</p>
 
               <div style={{ background: '#f9f0f0', border: '2px solid #8B1A1A', borderRadius: 14, padding: '24px', marginBottom: 16 }}>
                 <p style={{ color: '#8B1A1A', fontSize: 12, fontWeight: 700, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 14 }}>⚠️ Guarda estos datos para acceder</p>
@@ -304,15 +293,13 @@ export default function EmpresaAcceso() {
             </div>
           )}
 
-        </div>
-      </div>
-    </div>
+    </AccesoCristal>
   )
 }
 
-const lbl = { display: 'block', fontSize: 12, fontWeight: 600, color: '#374151', marginBottom: 5, marginTop: 12 }
-const inp = { width: '100%', border: '1px solid #d1d5db', borderRadius: 8, padding: '10px 12px', fontSize: 14, outline: 'none', color: '#1e293b', background: '#fff' }
-const btnPrimary = { width: '100%', background: '#8B1A1A', color: '#fff', border: 'none', borderRadius: 10, padding: '13px', fontSize: 15, fontWeight: 700, cursor: 'pointer', marginTop: 16 }
-const backBtn = { background: 'none', border: 'none', color: '#64748b', fontSize: 13, cursor: 'pointer', marginBottom: 16, padding: 0 }
+const lbl = estiloLabel
+const inp = estiloCampo
+const btnPrimary = { width: '100%', minHeight: 48, background: '#8B1A1A', color: '#fff', border: 'none', borderRadius: 14, padding: '13px', fontSize: 15, fontWeight: 700, cursor: 'pointer', marginTop: 16 }
+const backBtn = { background: 'none', border: 'none', color: 'var(--cr-suave)', minHeight: 36, fontSize: 13, cursor: 'pointer', marginBottom: 16, padding: 0 }
 const errBox = { background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, padding: '10px 14px', color: '#991b1b', fontSize: 13, marginBottom: 16 }
-const waSoporte = { display: 'block', textAlign: 'center', marginTop: 16, color: '#25d366', fontSize: 13, fontWeight: 600, textDecoration: 'none' }
+const waSoporte = { display: 'block', textAlign: 'center', marginTop: 16, color: 'var(--cr-ok)', fontSize: 13, fontWeight: 600, textDecoration: 'none' }

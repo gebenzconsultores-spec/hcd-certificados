@@ -5,6 +5,7 @@ import { LinkTerminos } from './TerminosPrivacidad.jsx'
 import EvaluacionCursoForm from './EvaluacionCursoForm.jsx'
 import ModalCompartirLogro from './CompartirLogro.jsx'
 import { generarYAbrirCertificado } from '../lib/certificado'
+import { LanzadorAsistente } from '../asistente/Asistente.jsx'
 import { asegurarCodigoReferido, linkReferido, canjearItem, CATEGORIAS_CANJE, ESTADOS_CANJE, ESTADOS_MEMBRESIA } from '../lib/tokens'
 
 const WA_SOPORTE = '522223549353'
@@ -143,19 +144,32 @@ export default function EstudianteDashboard() {
 
   if (!estudiante) return null
 
+  // El asistente respeta las mismas reglas de descarga que la pestaña de certificados
+  const ctxAsistente = {
+    estudiante,
+    irA: t => { setTab(t); window.scrollTo({ top: 0, behavior: 'smooth' }) },
+    descargarConstancia: async cert => {
+      if (conMembresia) { await intentarDescargar(cert); return null }
+      if (esDeEmpresa) return 'Tu constancia la descarga el área de Recursos Humanos de tu empresa. Pídesela a ellos o consúltala con el QR.'
+      if ((cert.descargas_count || 0) >= 1) return 'Ya usaste tu descarga gratuita de esta constancia. Con cualquier membresía puedes descargarlas sin límite (pestaña Recompensas y Membresía).'
+      await intentarDescargar(cert)
+      return null
+    },
+  }
+
   return (
-    <div style={{ minHeight: '100vh', background: '#f8f9fb' }}>
+    <div className="cr-fondo cr-claro">
       <a href="https://wa.me/522223549353?text=Hola,%20necesito%20soporte%20con%20la%20plataforma%20de%20Hablando%20con%20Datos" target="_blank" rel="noopener noreferrer" title="Soporte por WhatsApp"
         style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 900, background: '#25D366', color: '#fff', borderRadius: 999, padding: '11px 18px', display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none', fontWeight: 700, fontSize: 14, boxShadow: '0 6px 20px rgba(37,211,102,.45)' }}>
         <svg width="20" height="20" viewBox="0 0 32 32" fill="#fff"><path d="M16 .396C7.164.396 0 7.56 0 16.396c0 2.885.755 5.598 2.078 7.946L.06 32l7.86-2.06A15.9 15.9 0 0016 32.396c8.836 0 16-7.164 16-16S24.836.396 16 .396zm0 29.2a13.2 13.2 0 01-6.72-1.84l-.48-.286-4.664 1.223 1.244-4.544-.313-.468A13.15 13.15 0 012.8 16.396C2.8 9.11 8.714 3.196 16 3.196S29.2 9.11 29.2 16.396 23.286 29.596 16 29.596zm7.24-9.87c-.397-.198-2.35-1.16-2.714-1.292-.364-.132-.63-.198-.895.199-.264.396-1.026 1.292-1.258 1.556-.232.264-.463.297-.86.099-.397-.198-1.676-.617-3.193-1.97-1.18-1.052-1.977-2.352-2.21-2.749-.231-.396-.025-.61.174-.807.179-.178.397-.463.596-.694.199-.232.264-.397.397-.661.132-.264.066-.496-.033-.694-.099-.198-.895-2.157-1.226-2.952-.323-.775-.65-.67-.895-.683l-.762-.013c-.264 0-.694.099-1.058.496-.364.397-1.39 1.359-1.39 3.317s1.423 3.849 1.622 4.113c.198.264 2.801 4.278 6.786 5.999.949.409 1.689.653 2.266.836.952.302 1.818.26 2.503.158.763-.114 2.35-.961 2.682-1.889.33-.928.33-1.723.231-1.889-.099-.165-.363-.264-.76-.462z"/></svg>
         Soporte
       </a>
       {/* Header */}
-      <div style={{ background: '#fff', borderBottom: '1px solid #e2e8f0', padding: '0 clamp(14px,4vw,32px)' }}>
-        <div style={{ maxWidth: 1000, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: 60 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 8, height: 8, background: '#1d4ed8', borderRadius: '50%' }} />
-            <span style={{ color: '#1d4ed8', fontWeight: 800, fontSize: 15 }}>Hablando con Datos</span>
+      <div className="cr-header" style={{ padding: '0 clamp(14px,4vw,32px)' }}>
+        <div style={{ maxWidth: 1080, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 64, gap: 12, flexWrap: 'wrap', padding: '8px 0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <span className="cr-marca-icono" aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 10 }} />
+            <span style={{ color: 'var(--cr-ink)', fontFamily: 'var(--cr-titulo)', fontWeight: 800, fontSize: 15 }}>Hablando con Datos</span>
             <span style={{ color: '#d1d5db' }}>|</span>
             <span style={{ color: '#1e293b', fontWeight: 600, fontSize: 14 }}>{estudiante.nombre}</span>
             {estudiante.id_empleado && (
@@ -173,10 +187,10 @@ export default function EstudianteDashboard() {
         </div>
       </div>
 
-      <div style={{ maxWidth: 1000, margin: '0 auto', padding: 'clamp(16px,4vw,32px) clamp(14px,4vw,24px)' }}>
+      <div style={{ maxWidth: 1080, margin: '0 auto', padding: 'clamp(16px,4vw,32px) clamp(14px,4vw,24px)' }}>
         <div style={{ marginBottom: 24 }}>
-          <h1 style={{ fontSize: 22, fontWeight: 800, color: '#1e293b' }}>Mi panel de capacitación</h1>
-          <p style={{ color: '#64748b', fontSize: 13, marginTop: 4 }}>Tus exámenes, certificados y cursos disponibles</p>
+          <h1 className="cr-titulo" style={{ fontSize: 'clamp(28px,4vw,36px)' }}>Hola, {(estudiante.nombre || '').split(' ')[0]}</h1>
+          <p className="cr-suave" style={{ fontSize: 14, marginTop: 6 }}>Tus exámenes, constancias y cursos. Si necesitas algo, pregúntale al Asistente HCD.</p>
         </div>
 
         {/* Stats */}
@@ -186,7 +200,7 @@ export default function EstudianteDashboard() {
             { label: 'Exámenes presentados', value: resultados.length, color: '#059669' },
             { label: 'Aprobados', value: resultados.filter(r => r.aprobado).length, color: '#8B1A1A' },
           ].map(s => (
-            <div key={s.label} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: '18px 22px' }}>
+            <div key={s.label} className="cr-vidrio-fuerte" style={{ borderRadius: 20, padding: '18px 22px' }}>
               <div style={{ fontSize: 28, fontWeight: 800, color: s.color }}>{loading ? '—' : s.value}</div>
               <div style={{ color: '#64748b', fontSize: 12, marginTop: 3 }}>{s.label}</div>
             </div>
@@ -197,7 +211,7 @@ export default function EstudianteDashboard() {
         <BannerConvocatoriaEstudiante />
 
         {/* Tabs */}
-        <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid #e2e8f0', marginBottom: 20, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+        <div className="cr-nav" role="tablist" aria-label="Secciones" style={{ marginBottom: 20 }}>
           {[
             { id: 'asignados', label: '⚡ Microcredenciales' },
             { id: 'certificados', label: '📜 Mis certificados' },
@@ -208,8 +222,7 @@ export default function EstudianteDashboard() {
             ...(!esDeEmpresa ? [{ id: 'cotizaciones', label: '💼 Mis cotizaciones' }] : []),
             { id: 'recompensas', label: '🎁 Recompensas y Membresía' },
           ].map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)}
-              style={{ background: 'none', border: 'none', borderBottom: `2px solid ${tab === t.id ? '#1d4ed8' : 'transparent'}`, padding: '10px 18px', fontSize: 13, fontWeight: tab === t.id ? 700 : 400, color: tab === t.id ? '#1d4ed8' : '#64748b', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            <button key={t.id} type="button" role="tab" className="cr-nav-item" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
               {t.label}
             </button>
           ))}
@@ -438,6 +451,7 @@ export default function EstudianteDashboard() {
       <div style={{ textAlign: 'center', padding: '20px 0 10px', borderTop: '1px solid #f1f5f9', marginTop: 24 }}>
         <LinkTerminos />
       </div>
+      <LanzadorAsistente rol="estudiante" ctx={ctxAsistente} abajo={84} />
     </div>
   )
 }

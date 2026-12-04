@@ -28,7 +28,7 @@ export async function asegurarCodigoReferido(participante) {
 }
 
 export function linkReferido(codigo) {
-  return `${window.location.origin}/cotizar?ref=${encodeURIComponent(codigo)}`
+  return `${window.location.origin}/?ref=${encodeURIComponent(codigo)}`
 }
 
 // Registra un movimiento de tokens y actualiza el saldo cacheado.

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { AccesoCristal, CampoClave } from '../components/Cristal.jsx'
 
 // WhatsApp de HCD para "¿No recuerdas tu ID?"
 const WHATSAPP_HCD = '522223549353'
@@ -11,7 +12,6 @@ export default function EstudianteAcceso() {
   const [loading, setLoading] = useState(false)
   const [idEmpleado, setIdEmpleado] = useState('')
   const [password, setPassword] = useState('')
-  const [verPass, setVerPass] = useState(false)
 
   // Acceso precargado desde la página del grupo (hablandocondatos.com/acceso/...):
   // llega como #u=ID&p=CONTRASEÑA. Va en el fragmento, así que no se envía a ningún servidor.
@@ -55,61 +55,32 @@ export default function EstudianteAcceso() {
   }
 
   return (
-    <div style={{ minHeight: '100vh', background: 'linear-gradient(160deg,#fff,#eff6ff)', display: 'flex', flexDirection: 'column' }}>
-      <header style={{ padding: '20px 32px', display: 'flex', alignItems: 'center', gap: 12 }}>
-        <button onClick={() => navigate('/')} style={{ background: 'none', border: 'none', color: '#64748b', cursor: 'pointer', fontSize: 14 }}>← Inicio</button>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 8 }}>
-          <div style={{ width: 8, height: 8, background: '#1d4ed8', borderRadius: '50%' }} />
-          <span style={{ color: '#1d4ed8', fontWeight: 800, fontSize: 14 }}>Hablando con Datos</span>
+    <AccesoCristal actual="/estudiante/acceso">
+      <form onSubmit={e => { e.preventDefault(); loginConID() }} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div>
+          <h2 className="cr-titulo" style={{ fontSize: 26, margin: 0 }}>Portal de estudiante</h2>
+          <p className="cr-suave" style={{ fontSize: 14, margin: '6px 0 0' }}>Entra con el ID que te dio Hablando con Datos.</p>
         </div>
-      </header>
-
-      <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px 24px' }}>
-        <div style={{ width: 440, maxWidth: '100%' }}>
-          <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 18, padding: '36px 40px' }}>
-            <div style={{ textAlign: 'center', marginBottom: 24 }}>
-              <div style={{ fontSize: 40, marginBottom: 12 }}>🎓</div>
-              <h1 style={{ fontSize: 22, fontWeight: 800, color: '#1e293b' }}>Portal de Estudiante</h1>
-              <p style={{ color: '#64748b', fontSize: 14, marginTop: 6 }}>Ingresa con tu ID de acceso</p>
-            </div>
-
-            {error && <div style={errBox}>{error}</div>}
-
-            <label style={lbl}>Tu ID</label>
-            <input value={idEmpleado} onChange={e => setIdEmpleado(e.target.value)} placeholder="ALU-0001" style={inp}
-              onKeyDown={e => e.key === 'Enter' && loginConID()} />
-
-            <label style={lbl}>Contraseña</label>
-            <div style={{ position: 'relative' }}>
-              <input type={verPass ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} placeholder="Tu contraseña" style={{ ...inp, paddingRight: 44 }}
-                onKeyDown={e => e.key === 'Enter' && loginConID()} />
-              <button type="button" onClick={() => setVerPass(v => !v)}
-                style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: 16, padding: 4 }}
-                title={verPass ? 'Ocultar' : 'Mostrar'}>{verPass ? '🙈' : '👁'}</button>
-            </div>
-
-            <button onClick={loginConID} disabled={loading} style={btnPrimary}>
-              {loading ? 'Entrando...' : 'Entrar'}
-            </button>
-
-            <div style={{ textAlign: 'center', marginTop: 20, paddingTop: 18, borderTop: '1px solid #f1f5f9' }}>
-              <p style={{ color: '#64748b', fontSize: 13, marginBottom: 8 }}>¿No recuerdas tu ID?</p>
-              <a href={`https://wa.me/${WHATSAPP_HCD}?text=${encodeURIComponent('Hola, no recuerdo mi ID de acceso al portal de estudiante de Hablando con Datos. Me lo pueden compartir?')}`}
-                target="_blank" rel="noopener noreferrer"
-                style={{ display: 'inline-flex', alignItems: 'center', gap: 8, background: '#25D366', color: '#fff', textDecoration: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14, fontWeight: 700 }}>
-                💬 Solicítalo a HCD por WhatsApp
-              </a>
-            </div>
-          </div>
+        {error && <div className="cr-aviso-error" role="alert">{error}</div>}
+        <div>
+          <label className="cr-label" htmlFor="est-id">Tu ID</label>
+          <input id="est-id" className="cr-campo" autoComplete="username" value={idEmpleado}
+            onChange={e => setIdEmpleado(e.target.value)} placeholder="Ej. ALU-0001" />
         </div>
-      </div>
-    </div>
+        <div>
+          <label className="cr-label" htmlFor="est-clave">Contraseña</label>
+          <CampoClave id="est-clave" value={password} onChange={setPassword} placeholder="Tu contraseña" />
+        </div>
+        <button type="submit" className="cr-btn" disabled={loading}>{loading ? 'Entrando…' : 'Entrar'}</button>
+        <div style={{ textAlign: 'center', borderTop: '1px solid var(--cr-linea)', paddingTop: 16 }}>
+          <p className="cr-suave" style={{ fontSize: 14, margin: '0 0 8px' }}>¿No recuerdas tu ID?</p>
+          <a className="cr-btn-sec" target="_blank" rel="noopener noreferrer"
+            href={`https://wa.me/${WHATSAPP_HCD}?text=${encodeURIComponent('Hola, no recuerdo mi ID de acceso al portal de estudiante de Hablando con Datos. Me lo pueden compartir?')}`}>
+            Solicítalo por WhatsApp
+          </a>
+        </div>
+      </form>
+    </AccesoCristal>
   )
-
 }
 
-const lbl = { display: 'block', fontSize: 12, fontWeight: 600, color: '#374151', marginBottom: 5, marginTop: 12 }
-const inp = { width: '100%', border: '1px solid #d1d5db', borderRadius: 8, padding: '10px 12px', fontSize: 14, outline: 'none', color: '#1e293b', background: '#fff' }
-const btnPrimary = { width: '100%', background: '#1d4ed8', color: '#fff', border: 'none', borderRadius: 10, padding: '13px', fontSize: 15, fontWeight: 700, cursor: 'pointer', marginTop: 16 }
-const backBtn = { background: 'none', border: 'none', color: '#64748b', fontSize: 13, cursor: 'pointer', marginBottom: 16, padding: 0 }
-const errBox = { background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 8, padding: '10px 14px', color: '#991b1b', fontSize: 13, marginBottom: 16 }

@@ -208,6 +208,25 @@ export default function CotizadorEspecial() {
   // Init folio on first load
   useEffect(function() { if (!loading && !folio) setFolio(nuevoFolio()) }, [loading])
 
+  // Datos que llegan desde "Solicitudes del asistente" → precargar el formulario
+  useEffect(function() {
+    if (loading) return
+    var crudo = null
+    try { crudo = sessionStorage.getItem('hcd_prefill_cotizacion'); sessionStorage.removeItem('hcd_prefill_cotizacion') } catch (_) {}
+    if (!crudo) return
+    try {
+      var d = JSON.parse(crudo)
+      setEditandoId(null); setTipo('curso')
+      setEmpresa(d.empresa || ''); setContacto(d.contacto || ''); setCorreo(d.correo || ''); setTelefono(d.telefono || '')
+      setCurso(d.curso || ''); setParticipantes(Number(d.participantes) || 1)
+      setModalidad(['online', 'presencial', 'hibrido'].indexOf(d.modalidad) >= 0 ? d.modalidad : 'online')
+      var c = cursos.find(function(x) { return (x.nombre || '').toLowerCase() === (d.curso || '').toLowerCase() })
+      setDuracion(c ? duracionLegible(c.duracion) : '')
+      setNotas(d.notas || '')
+      window.scrollTo(0, 0)
+    } catch (_) {}
+  }, [loading])
+
   if (loading) return <div style={{ color: '#64748b', padding: 40, textAlign: 'center' }}>Cargando...</div>
 
   var EST = { borrador: { l: 'Borrador', bg: '#f1f5f9', c: '#64748b' }, guardada: { l: 'Guardada', bg: '#eff6ff', c: '#1d4ed8' }, enviada: { l: 'Enviada', bg: '#fef9c3', c: '#92400e' }, aceptada: { l: 'Aceptada', bg: '#f0fdf4', c: '#059669' } }

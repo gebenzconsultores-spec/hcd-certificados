@@ -11,13 +11,20 @@ import RentaEmpresa from './RentaEmpresa.jsx'
 import { LinkTerminos } from './TerminosPrivacidad.jsx'
 import PuestosEmpresa from './PuestosEmpresa.jsx'
 import GuiaEmpresa from './GuiaEmpresa.jsx'
+import Asistente, { LanzadorAsistente } from '../asistente/Asistente.jsx'
+
+// Pide al Asistente HCD que tome los datos de una cotización (reemplaza al cotizador público)
+export function cotizarConAsistente(cursoNombre) {
+  window.dispatchEvent(new CustomEvent('hcd:cotizar', { detail: { curso: cursoNombre || '' } }))
+}
 
 const WA_SOPORTE = '522223549353'
 
 export function EmpresaDashboard() {
   const navigate = useNavigate()
   const [empresa, setEmpresa] = useState(null)
-  const [tab, setTab] = useState('resumen')
+  const [tab, setTab] = useState('asistente')
+  const [pedidoAsistente, setPedidoAsistente] = useState(null)
   const [empleados, setEmpleados] = useState([])
   const [cursos, setCursos] = useState([])
   const [microcursos, setMicrocursos] = useState([])
@@ -39,6 +46,17 @@ export function EmpresaDashboard() {
     setEmpresa(emp)
     calcularPrueba(emp)
     cargar(emp)
+  }, [])
+
+  useEffect(() => {
+    const alCotizar = e => {
+      const curso = e.detail?.curso
+      setPedidoAsistente({ texto: curso ? `Quiero cotizar el curso ${curso}` : 'Quiero cotizar un curso', n: Date.now() })
+      setTab('asistente')
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+    window.addEventListener('hcd:cotizar', alCotizar)
+    return () => window.removeEventListener('hcd:cotizar', alCotizar)
   }, [])
 
   function calcularPrueba(emp) {
@@ -132,7 +150,10 @@ export function EmpresaDashboard() {
   // Si la prueba venció y es invitado → solo cotizador
   const soloLectura = pruebaVencida && empresa.tipo_acceso === 'invitado' && !empresa.exento_pago
 
+  const ctxAsistente = { empresa, irA: setTab, alCambiarDatos: () => cargar(empresa) }
+
   const TABS = [
+    { id: 'asistente', label: '✨ Asistente HCD' },
     { id: 'guia', label: '❓ Guía' },
     { id: 'resumen', label: '📊 Resumen' },
     { id: 'empleados', label: '👥 Empleados' },
@@ -150,23 +171,23 @@ export function EmpresaDashboard() {
   ]
 
   return (
-    <div style={{ minHeight: '100vh', background: '#f8f9fb' }}>
+    <div className="cr-fondo cr-claro">
       <a href="https://wa.me/522223549353?text=Hola,%20necesito%20soporte%20con%20la%20plataforma%20de%20Hablando%20con%20Datos" target="_blank" rel="noopener noreferrer" title="Soporte por WhatsApp"
         style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 900, background: '#25D366', color: '#fff', borderRadius: 999, padding: '11px 18px', display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none', fontWeight: 700, fontSize: 14, boxShadow: '0 6px 20px rgba(37,211,102,.45)' }}>
         <svg width="20" height="20" viewBox="0 0 32 32" fill="#fff"><path d="M16 .396C7.164.396 0 7.56 0 16.396c0 2.885.755 5.598 2.078 7.946L.06 32l7.86-2.06A15.9 15.9 0 0016 32.396c8.836 0 16-7.164 16-16S24.836.396 16 .396zm0 29.2a13.2 13.2 0 01-6.72-1.84l-.48-.286-4.664 1.223 1.244-4.544-.313-.468A13.15 13.15 0 012.8 16.396C2.8 9.11 8.714 3.196 16 3.196S29.2 9.11 29.2 16.396 23.286 29.596 16 29.596zm7.24-9.87c-.397-.198-2.35-1.16-2.714-1.292-.364-.132-.63-.198-.895.199-.264.396-1.026 1.292-1.258 1.556-.232.264-.463.297-.86.099-.397-.198-1.676-.617-3.193-1.97-1.18-1.052-1.977-2.352-2.21-2.749-.231-.396-.025-.61.174-.807.179-.178.397-.463.596-.694.199-.232.264-.397.397-.661.132-.264.066-.496-.033-.694-.099-.198-.895-2.157-1.226-2.952-.323-.775-.65-.67-.895-.683l-.762-.013c-.264 0-.694.099-1.058.496-.364.397-1.39 1.359-1.39 3.317s1.423 3.849 1.622 4.113c.198.264 2.801 4.278 6.786 5.999.949.409 1.689.653 2.266.836.952.302 1.818.26 2.503.158.763-.114 2.35-.961 2.682-1.889.33-.928.33-1.723.231-1.889-.099-.165-.363-.264-.76-.462z"/></svg>
         Soporte
       </a>
       {/* Header */}
-      <div style={{ background: '#fff', borderBottom: '1px solid #e2e8f0', padding: '0 clamp(14px,4vw,32px)' }}>
-        <div style={{ maxWidth: 1100, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: 60 }}>
+      <div className="cr-header" style={{ padding: '0 clamp(14px,4vw,32px)' }}>
+        <div style={{ maxWidth: 1180, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 64, gap: 12, flexWrap: 'wrap', padding: '8px 0' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 8, height: 8, background: '#8B1A1A', borderRadius: '50%' }} />
-            <span style={{ color: '#8B1A1A', fontWeight: 800, fontSize: 15 }}>Hablando con Datos</span>
+            <span className="cr-marca-icono" aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 10 }} />
+            <span style={{ color: 'var(--cr-ink)', fontFamily: 'var(--cr-titulo)', fontWeight: 800, fontSize: 15 }}>Hablando con Datos</span>
             <span style={{ color: '#d1d5db' }}>|</span>
             <span style={{ color: '#1e293b', fontWeight: 600, fontSize: 14 }}>{empresa.nombre}</span>
             {empresa.id_empresa && <code style={{ background: '#f9f0f0', color: '#8B1A1A', padding: '2px 8px', borderRadius: 4, fontSize: 11 }}>{empresa.id_empresa}</code>}
           </div>
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button onClick={() => setTab('guia')} style={{ background: '#fff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '7px 14px', fontSize: 13, color: '#1d4ed8', cursor: 'pointer', fontWeight: 600 }}>
               ❓ Guía
             </button>
@@ -183,7 +204,7 @@ export function EmpresaDashboard() {
         </div>
       </div>
 
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: 'clamp(16px,4vw,28px) clamp(14px,4vw,24px)' }}>
+      <div style={{ maxWidth: 1180, margin: '0 auto', padding: 'clamp(16px,4vw,28px) clamp(14px,4vw,24px)' }}>
 
         {/* Banner de prueba */}
         {empresa.tipo_acceso === 'invitado' && diasRestantes !== null && !empresa.exento_pago && (
@@ -206,8 +227,8 @@ export function EmpresaDashboard() {
         )}
 
         <div style={{ marginBottom: 24 }}>
-          <h1 style={{ fontSize: 22, fontWeight: 800, color: '#1e293b' }}>Portal de gestión</h1>
-          <p style={{ color: '#64748b', fontSize: 13, marginTop: 4 }}>Administra la capacitación de tu personal</p>
+          <h1 className="cr-titulo" style={{ fontSize: 'clamp(28px,4vw,36px)' }}>Portal de gestión</h1>
+          <p className="cr-suave" style={{ fontSize: 14, marginTop: 6 }}>Administra la capacitación de tu personal o pídeselo al Asistente HCD.</p>
         </div>
 
         {/* Si prueba vencida, solo mostrar cotizador */}
@@ -216,33 +237,29 @@ export function EmpresaDashboard() {
             <div style={{ fontSize: 44, marginBottom: 16 }}>🔒</div>
             <h2 style={{ fontSize: 20, fontWeight: 800, color: '#1e293b', marginBottom: 8 }}>Tu periodo de prueba terminó</h2>
             <p style={{ color: '#64748b', fontSize: 14, marginBottom: 24, maxWidth: 480, margin: '0 auto 24px' }}>
-              Sigues teniendo acceso al cotizador. Para volver a gestionar empleados, asignar cursos y descargar certificados, contrata la plataforma.
+              Puedes seguir solicitando cotizaciones con el Asistente HCD. Para volver a gestionar empleados, asignar cursos y descargar certificados, contrata la plataforma.
             </p>
             <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
-              <a href={`/cotizar?empresa=${empresa.id}`} target="_blank" style={{ background: '#8B1A1A', color: '#fff', padding: '12px 24px', borderRadius: 10, textDecoration: 'none', fontWeight: 700, fontSize: 14 }}>
-                Ir al cotizador
-              </a>
+              <button type="button" onClick={() => cotizarConAsistente()} style={{ background: '#8B1A1A', color: '#fff', padding: '12px 24px', borderRadius: 10, border: 'none', cursor: 'pointer', fontWeight: 700, fontSize: 14 }}>
+                Solicitar cotización
+              </button>
               <a href={`https://wa.me/${WA_SOPORTE}?text=${encodeURIComponent('Hola, quiero contratar la plataforma. Mi empresa es ' + empresa.nombre + ' (' + empresa.id_empresa + ')')}`}
                 target="_blank" style={{ background: '#25d366', color: '#fff', padding: '12px 24px', borderRadius: 10, textDecoration: 'none', fontWeight: 700, fontSize: 14 }}>
                 💬 Contratar
               </a>
             </div>
+            {pedidoAsistente && (
+              <div style={{ marginTop: 28, textAlign: 'left' }}>
+                <Asistente key={pedidoAsistente.n} rol="empresa" ctx={ctxAsistente} mensajeInicial={pedidoAsistente.texto} />
+              </div>
+            )}
           </div>
         ) : (
           <>
             {/* Tabs (pastillas que se acomodan solas, sin barra de scroll) */}
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 24 }}>
+            <div className="cr-nav" role="tablist" aria-label="Secciones del portal" style={{ marginBottom: 24 }}>
               {TABS.map(t => (
-                <button key={t.id} onClick={() => setTab(t.id)}
-                  style={{
-                    background: tab === t.id ? '#8B1A1A' : '#f8fafc',
-                    color: tab === t.id ? '#fff' : '#475569',
-                    border: `1px solid ${tab === t.id ? '#8B1A1A' : '#e2e8f0'}`,
-                    borderRadius: 10, padding: '9px 16px', fontSize: 13,
-                    fontWeight: tab === t.id ? 700 : 500, cursor: 'pointer',
-                    whiteSpace: 'nowrap', transition: 'background .15s, color .15s, border-color .15s',
-                    boxShadow: tab === t.id ? '0 2px 8px rgba(139,26,26,.18)' : 'none'
-                  }}>
+                <button key={t.id} type="button" role="tab" className="cr-nav-item" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
                   {t.label}
                 </button>
               ))}
@@ -250,6 +267,7 @@ export function EmpresaDashboard() {
 
             <BannerConvocatoria empresa={empresa} />
 
+            {tab === 'asistente' && <Asistente key={pedidoAsistente?.n || 'base'} rol="empresa" ctx={ctxAsistente} mensajeInicial={pedidoAsistente?.texto} />}
             {tab === 'guia' && <GuiaEmpresa onIrATab={setTab} />}
             {tab === 'resumen' && <TabResumen empresa={empresa} empleados={empleados} asignaciones={asignaciones} certificados={certificados} cursos={cursos} />}
             {tab === 'empleados' && <TabEmpleados empresa={empresa} empleados={empleados} recargar={() => cargar(empresa)} />}
@@ -295,6 +313,8 @@ export function EmpresaDashboard() {
           </>
         )}
       </div>
+
+      {tab !== 'asistente' && !soloLectura && <LanzadorAsistente rol="empresa" ctx={ctxAsistente} abajo={84} />}
 
       {/* Modal evaluar HCD */}
       {modalEval && (
@@ -931,10 +951,10 @@ function TabCursos({ empresa, cursos, microcursos, empleados, recargar }) {
                       </details>
                     )}
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                      <a href={`/cotizar?curso=${c.id}&empresa=${empresa.id}`} target="_blank"
-                        style={{ ...btnPrimary, width: '100%', padding: '9px', textAlign: 'center', textDecoration: 'none', display: 'block', boxSizing: 'border-box' }}>
+                      <button type="button" onClick={() => cotizarConAsistente(c.nombre)}
+                        style={{ ...btnPrimary, width: '100%', padding: '9px', textAlign: 'center', display: 'block', boxSizing: 'border-box' }}>
                         💰 Cotizar este curso
-                      </a>
+                      </button>
                       <button onClick={() => setModalCompra(c)} style={{ ...btnSecondary, width: '100%', padding: '8px', fontSize: 12 }}>
                         Ya pagué — Asignar con ID de compra
                       </button>
@@ -1330,7 +1350,7 @@ function ModalCompra({ empresa, curso, empleados, onClose, onDone, idPrecargado 
             </div>
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 20 }}>
               <button onClick={onClose} style={btnGhost}>Cancelar</button>
-              <a href={`/cotizar?empresa=${empresa.id}`} target="_blank" style={{ ...btnSecondary, textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }}>Cotizar</a>
+              <button type="button" onClick={() => { onClose(); cotizarConAsistente(curso?.nombre) }} style={{ ...btnSecondary, display: 'inline-flex', alignItems: 'center' }}>Cotizar</button>
               <button onClick={validar} disabled={!idCompra} style={btnPrimary}>Validar ID</button>
             </div>
           </>
@@ -1818,10 +1838,10 @@ function TabCotizaciones({ empresa, empleados, recargar }) {
                     )}
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                       {!aceptada && (
-                        <a href={`/cotizar?curso=${cot.curso_id}&empresa=${empresa.id}`} target="_blank"
-                          style={{ background: '#f1f5f9', color: '#475569', padding: '6px 12px', borderRadius: 8, fontSize: 11, textDecoration: 'none', border: '1px solid #e2e8f0' }}>
+                        <button type="button" onClick={() => cotizarConAsistente(cot.curso_nombre)}
+                          style={{ background: '#f1f5f9', color: '#475569', padding: '6px 12px', borderRadius: 8, fontSize: 11, cursor: 'pointer', border: '1px solid #e2e8f0' }}>
                           Generar nueva
-                        </a>
+                        </button>
                       )}
                       {!aceptada && !cancelada && (
                         <button onClick={() => cancelar(cot)} style={{ background: '#fef9c3', color: '#92400e', border: '1px solid #fde047', borderRadius: 8, padding: '6px 12px', fontSize: 11, cursor: 'pointer' }}>
