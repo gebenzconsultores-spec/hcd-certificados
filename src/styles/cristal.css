@@ -157,3 +157,8 @@
   .cr-nav-item { scroll-snap-align: start; flex: none; }
   .cr-header { position: static; }
 }
+
+.bienv-opcion { transition: border-color .18s cubic-bezier(.22,1,.36,1), transform .18s cubic-bezier(.22,1,.36,1); }
+.bienv-opcion:hover { border-color: var(--cr-guinda); transform: translateY(-2px); }
+.bienv-opcion:focus-visible { outline: 3px solid rgba(139, 26, 26, .45); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { .bienv-opcion:hover { transform: none; } }

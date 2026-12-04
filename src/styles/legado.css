@@ -1,0 +1,80 @@
+/* ═══════════════════════════════════════════════════════════════
+   Capa de afinación para las secciones heredadas (estilos en línea).
+   Solo actúa dentro de .cr-legado (contenido del panel admin y de
+   los portales). Lleva tarjetas, campos, botones y tablas al sistema
+   "cristal guinda" sin reescribir cada página.
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Títulos con la tipografía del sistema */
+.cr-legado h1, .cr-legado h2, .cr-legado h3 { font-family: var(--cr-titulo); letter-spacing: -.015em; color: var(--cr-ink); }
+
+/* Tarjetas blancas con borde gris → vidrio */
+.cr-legado div[style*="background: rgb(255, 255, 255)"][style*="border: 1px solid rgb(226, 232, 240)"],
+.cr-legado div[style*="background: rgb(255, 255, 255)"][style*="border: 1px solid rgb(241, 245, 249)"],
+.cr-legado section[style*="background: rgb(255, 255, 255)"] {
+  background: rgba(255, 255, 255, .8) !important;
+  border-color: rgba(255, 255, 255, .95) !important;
+  backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+  box-shadow: 0 18px 40px -24px rgba(60, 10, 20, .28);
+}
+.cr-legado div[style*="background: rgb(255, 255, 255)"][style*="border-radius: 12px"],
+.cr-legado div[style*="background: rgb(255, 255, 255)"][style*="border-radius: 14px"],
+.cr-legado div[style*="background: rgb(255, 255, 255)"][style*="border-radius: 16px"] { border-radius: 22px !important; }
+
+/* Fondos gris pizarra suaves → tinte cálido del sistema */
+.cr-legado div[style*="background: rgb(248, 250, 252)"],
+.cr-legado div[style*="background: rgb(248, 249, 251)"] { background: rgba(255, 255, 255, .55) !important; }
+
+/* Campos de formulario */
+.cr-legado input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not([type="file"]):not([type="range"]):not(.cr-campo):not(.asis-texto),
+.cr-legado select:not(.cr-campo),
+.cr-legado textarea:not(.cr-campo) {
+  border-radius: 12px !important;
+  border-color: #e4d3d7 !important;
+  background-color: #fff !important;
+  min-height: 40px;
+  transition: border-color .18s cubic-bezier(.22, 1, .36, 1), box-shadow .18s cubic-bezier(.22, 1, .36, 1);
+}
+.cr-legado input:focus:not([type="checkbox"]):not([type="radio"]),
+.cr-legado select:focus, .cr-legado textarea:focus {
+  border-color: #8B1A1A !important;
+  box-shadow: 0 0 0 3px rgba(139, 26, 26, .14) !important;
+  outline: none;
+}
+.cr-legado input[type="checkbox"], .cr-legado input[type="radio"] { accent-color: #8B1A1A; }
+
+/* Botones principales guinda */
+.cr-legado button[style*="background: rgb(139, 26, 26)"],
+.cr-legado a[style*="background: rgb(139, 26, 26)"] {
+  border-radius: 12px !important;
+  transition: background-color .18s cubic-bezier(.22, 1, .36, 1), transform .12s ease;
+}
+.cr-legado button[style*="background: rgb(139, 26, 26)"]:hover:not(:disabled),
+.cr-legado a[style*="background: rgb(139, 26, 26)"]:hover { background: #6f1414 !important; }
+.cr-legado button:active:not(:disabled) { transform: translateY(1px); }
+/* Botones secundarios grises → contorno cálido */
+.cr-legado button[style*="background: rgb(241, 245, 249)"],
+.cr-legado button[style*="background: rgb(248, 250, 252)"] {
+  background: rgba(255, 255, 255, .85) !important;
+  border-color: #e4d3d7 !important;
+  border-radius: 12px !important;
+}
+.cr-legado button:focus-visible, .cr-legado a:focus-visible { outline: 3px solid rgba(139, 26, 26, .4); outline-offset: 2px; }
+
+/* El azul del portal del estudiante pasa a la paleta de la marca */
+.cr-legado [style*="linear-gradient(135deg, rgb(29, 78, 216)"] { background: linear-gradient(135deg, #8B1A1A, #b3263a) !important; }
+.cr-legado button[style*="background: rgb(29, 78, 216)"], .cr-legado a[style*="background: rgb(29, 78, 216)"] { background: #8B1A1A !important; border-radius: 12px !important; }
+
+/* Tablas */
+.cr-legado table { border-collapse: collapse; }
+.cr-legado thead th { color: var(--cr-suave) !important; font-weight: 600 !important; }
+.cr-legado tbody tr { transition: background-color .15s ease; }
+.cr-legado tbody tr:hover { background: rgba(139, 26, 26, .035); }
+
+/* Modales heredados (velo negro) → velo cálido y caja redondeada */
+.cr-legado div[style*="position: fixed"][style*="inset: 0px"][style*="background: rgba(0, 0, 0, 0.4)"] { background: rgba(20, 8, 12, .42) !important; backdrop-filter: blur(3px); }
+.cr-legado div[style*="position: fixed"] > div[style*="background: rgb(255, 255, 255)"][style*="border-radius: 16px"] { border-radius: 26px !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cr-legado input, .cr-legado select, .cr-legado textarea, .cr-legado button, .cr-legado a, .cr-legado tbody tr { transition: none !important; }
+}

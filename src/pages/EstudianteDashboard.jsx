@@ -6,6 +6,7 @@ import EvaluacionCursoForm from './EvaluacionCursoForm.jsx'
 import ModalCompartirLogro from './CompartirLogro.jsx'
 import { generarYAbrirCertificado } from '../lib/certificado'
 import { LanzadorAsistente } from '../asistente/Asistente.jsx'
+import PanelInicioEstudiante from './EstudianteInicio.jsx'
 import { asegurarCodigoReferido, linkReferido, canjearItem, CATEGORIAS_CANJE, ESTADOS_CANJE, ESTADOS_MEMBRESIA } from '../lib/tokens'
 
 const WA_SOPORTE = '522223549353'
@@ -187,11 +188,13 @@ export default function EstudianteDashboard() {
         </div>
       </div>
 
-      <div style={{ maxWidth: 1080, margin: '0 auto', padding: 'clamp(16px,4vw,32px) clamp(14px,4vw,24px)' }}>
+      <div className="cr-legado" style={{ maxWidth: 1080, margin: '0 auto', padding: 'clamp(16px,4vw,32px) clamp(14px,4vw,24px)' }}>
         <div style={{ marginBottom: 24 }}>
           <h1 className="cr-titulo" style={{ fontSize: 'clamp(28px,4vw,36px)' }}>Hola, {(estudiante.nombre || '').split(' ')[0]}</h1>
           <p className="cr-suave" style={{ fontSize: 14, marginTop: 6 }}>Tus exámenes, constancias y cursos. Si necesitas algo, pregúntale al Asistente HCD.</p>
         </div>
+
+        {!loading && <PanelInicioEstudiante estudiante={estudiante} certificados={certificados} conMembresia={conMembresia} />}
 
         {/* Stats */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 14, marginBottom: 28 }}>

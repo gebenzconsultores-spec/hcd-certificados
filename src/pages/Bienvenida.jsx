@@ -10,7 +10,11 @@ const OPCIONES = [
   },
   {
     id: 'estudiante', ruta: '/estudiante/acceso', titulo: 'Soy estudiante', cta: 'Entrar',
-    desc: 'Presenta tus exámenes, descarga tus constancias, comparte tus logros y consulta tus recompensas.',
+    desc: 'Presenta tus exámenes, descarga tus constancias, avanza en tus cursos en video y sube de cinta.',
+  },
+  {
+    id: 'campus', ruta: '/campus', titulo: 'Campus', cta: 'Explorar cursos',
+    desc: 'Consulta el catálogo de cursos y las fechas de los próximos grupos abiertos. Pide informes o inscríbete.',
   },
 ]
 
@@ -58,29 +62,29 @@ export default function Bienvenida() {
           </button>
         )}
 
-        <section style={{ display: 'flex', flexWrap: 'wrap', gap: 28, alignItems: 'stretch' }}>
-          <div className="cr-vidrio" style={{ flex: '1 1 380px', minWidth: 0, padding: 'clamp(24px,4vw,40px)', display: 'flex', flexDirection: 'column', gap: 18, justifyContent: 'center' }}>
-            <h1 className="cr-titulo" style={{ fontSize: 'clamp(34px,5vw,52px)', margin: 0 }}>Capacitación y certificación profesional</h1>
-            <p className="cr-suave" style={{ fontSize: 17, lineHeight: 1.55, margin: 0, maxWidth: 560 }}>
+        <section className="cr-vidrio" style={{ padding: 'clamp(24px,4vw,40px)', display: 'flex', flexWrap: 'wrap', gap: '18px 40px', alignItems: 'flex-end', justifyContent: 'space-between' }}>
+          <div style={{ flex: '1 1 420px', minWidth: 0 }}>
+            <h1 className="cr-titulo" style={{ fontSize: 'clamp(34px,5vw,54px)', margin: 0, maxWidth: '16ch' }}>Capacitación y certificación profesional</h1>
+            <p className="cr-suave" style={{ fontSize: 17, lineHeight: 1.55, margin: '14px 0 0', maxWidth: 560 }}>
               Cursos, constancias verificables con QR, exámenes en línea y un asistente que hace por ti el trabajo manual.
             </p>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-              <span className="cr-chip">Verificación por QR</span>
-              <span className="cr-chip">Asistente HCD</span>
-              <span className="cr-chip">Exámenes en línea</span>
-            </div>
           </div>
-
-          <div style={{ flex: '1 1 380px', minWidth: 0, display: 'grid', gap: 16 }}>
-            {OPCIONES.map(o => (
-              <article key={o.id} className="cr-vidrio-fuerte" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 12, borderRadius: 32 }}>
-                <h2 className="cr-titulo" style={{ fontSize: 24, margin: 0 }}>{o.titulo}</h2>
-                <p className="cr-suave" style={{ fontSize: 15, lineHeight: 1.55, margin: 0 }}>{o.desc}</p>
-                <a href={o.ruta} className="cr-btn" style={{ alignSelf: 'flex-start' }}>{o.cta}</a>
-              </article>
-            ))}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+            <span className="cr-chip">Verificación por QR</span>
+            <span className="cr-chip">Asistente HCD</span>
+            <span className="cr-chip">Cursos en video</span>
           </div>
         </section>
+
+        <nav aria-label="Elige cómo entrar" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
+          {OPCIONES.map(o => (
+            <a key={o.id} href={o.ruta} className="cr-vidrio-fuerte bienv-opcion" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 12, borderRadius: 32, textDecoration: 'none', color: 'var(--cr-ink)' }}>
+              <h2 className="cr-titulo" style={{ fontSize: 26, margin: 0 }}>{o.titulo}</h2>
+              <p className="cr-suave" style={{ fontSize: 15, lineHeight: 1.55, margin: 0, flex: 1 }}>{o.desc}</p>
+              <span className="cr-btn" style={{ alignSelf: 'flex-start' }}>{o.cta}</span>
+            </a>
+          ))}
+        </nav>
 
         <footer className="cr-suave" style={{ textAlign: 'center', fontSize: 13 }}>
           Hablando con Datos · Puebla, México · Tel. 222 354 9353

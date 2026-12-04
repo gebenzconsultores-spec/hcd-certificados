@@ -1,19 +1,5 @@
-REDISEÑO HCD + ASISTENTE HCD  (rama: rediseno)
+FASE 2 · Dashboard real, Campus, cursos en video, cintas e IVA
 
-1) BASE DE DATOS (una sola vez)
-   Supabase → SQL Editor → pega y ejecuta sql_asistente_y_seguridad.sql
-   Crea la tabla de solicitudes del asistente y protege tokens, canjes y membresías.
-
-2) CÓDIGO
-   Copia estas carpetas sobre tu proyecto respetando las rutas, o mejor:
-   crea la rama "rediseno", copia los archivos, haz commit y push.
-   Vercel generará una liga de vista previa sin tocar producción.
-
-   ELIMINAR este archivo (ya no se usa):  src/pages/CotizadorPublico.jsx
-
-3) IA (opcional, después)
-   Sin llave, el asistente funciona en "Modo de prueba" (reglas en español).
-   Para conectar la IA, en Vercel → Settings → Environment Variables agrega UNA:
-     ANTHROPIC_API_KEY   (Claude API)     o
-     AI_GATEWAY_API_KEY  (Vercel AI Gateway)
-   Opcional: ASISTENTE_MODELO. Redeploy y listo.
+1) Supabase → SQL Editor → New query → pega TODO sql_campus_autogestivos_cintas.sql → Run.
+2) GitHub → rama "rediseño" → Add file → Upload files → arrastra el CONTENIDO de esta carpeta
+   (src y el .sql) → Commit changes. Vercel genera la vista previa.

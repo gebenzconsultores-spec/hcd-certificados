@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import './styles/cristal.css'
+import './styles/legado.css'
 import { AuthProvider } from './hooks/useAuth.jsx'
 
 // Carga diferida por página: cada pantalla se descarga solo cuando se visita,
@@ -27,6 +28,9 @@ const Bienvenida = cargar(() => import('./pages/Bienvenida.jsx'))
 const Login = cargar(() => import('./pages/Login.jsx'))
 const RestablecerPassword = cargar(() => import('./pages/RestablecerPassword.jsx'))
 const Verificar = cargar(() => import('./pages/Verificar.jsx'))
+const Campus = cargar(() => import('./pages/Campus.jsx'))
+const EstudianteAutogestivo = cargar(() => import('./pages/EstudianteAutogestivo.jsx'))
+const AdminAutogestivos = cargar(() => import('./pages/AdminAutogestivos.jsx'))
 const ExamenPublico = cargar(() => import('./pages/ExamenPublico.jsx'))
 // Accesos empresa y estudiante
 const EmpresaAcceso = cargar(() => import('./pages/EmpresaAcceso.jsx'))
@@ -82,6 +86,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="/verificar/:idUnico" element={<Verificar />} />
           <Route path="/examen/:cursoId" element={<ExamenPublico />} />
           <Route path="/cotizar" element={<RedirigirCotizar />} />
+          <Route path="/campus" element={<Campus />} />
           <Route path="/login" element={<Login />} />
           <Route path="/restablecer" element={<RestablecerPassword />} />
           {/* ── ACCESO EMPRESA ── */}
@@ -90,6 +95,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           {/* ── ACCESO ESTUDIANTE ── */}
           <Route path="/estudiante/acceso" element={<EstudianteAcceso />} />
           <Route path="/estudiante/dashboard" element={<EstudianteDashboard />} />
+          <Route path="/estudiante/curso/:id" element={<EstudianteAutogestivo />} />
           {/* ── ADMIN ── */}
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<Dashboard />} />
@@ -115,6 +121,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <Route path="seguimiento" element={<AdminSeguimiento />} />
             <Route path="recompensas" element={<AdminRecompensas />} />
             <Route path="solicitudes" element={<AdminSolicitudesAsistente />} />
+            <Route path="autogestivos" element={<AdminAutogestivos />} />
             <Route path="equipo" element={<AdminEquipo />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

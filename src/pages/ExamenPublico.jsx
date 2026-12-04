@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
+import { terminoAutogestivo } from '../lib/autogestivos'
 import { supabase, getExamenPorCurso, guardarResultadoExamen, crearParticipante, crearCertificado, siguienteConsecutivo } from '../lib/supabase'
 import ModalCompartirLogro from './CompartirLogro.jsx'
 
@@ -61,8 +62,18 @@ export default function ExamenPublico() {
         const { data: alu } = await supabase.from('participantes').select('*').eq('id', sesion.id).maybeSingle()
         const registro = alu || sesion
 
+        // Examen final de un curso autogestivo: si terminó todas sus lecciones, no requiere asignación ni fecha
+        let porAutogestivo = false
+        try {
+          const agId = new URLSearchParams(window.location.search).get('autogestivo')
+          if (agId) {
+            const { data: ag } = await supabase.from('autogestivos').select('curso_id').eq('id', agId).maybeSingle()
+            if (ag && ag.curso_id === cursoId) porAutogestivo = await terminoAutogestivo(registro.id, agId)
+          }
+        } catch (_) {}
+
         // Validar acceso al examen (examen_sin_fecha salta todo)
-        const tienePermisoLibre = registro.examen_sin_fecha === true
+        const tienePermisoLibre = registro.examen_sin_fecha === true || porAutogestivo
 
         if (!tienePermisoLibre && registro.acceso_examen === false) {
           setMensajeBloqueo('Tu empresa o el administrador aún no te ha habilitado el acceso a este examen. Solicita que te asignen al curso.')
@@ -149,7 +160,7 @@ export default function ExamenPublico() {
         }
         // Solo aplicamos el candado si tenemos una fecha confiable Y el alumno
         // NO tiene permiso especial del admin (examen_sin_fecha).
-        if (fechaInicio && registro.examen_sin_fecha !== true) {
+        if (fechaInicio && !tienePermisoLibre) {
           const dias = Number(data?.dias) || 1
           const addDays = (ymd, n) => {
             const d = new Date(ymd + 'T00:00:00'); d.setDate(d.getDate() + n)

@@ -12,6 +12,7 @@ const NAV = [
   { to: '/admin/confirmados', label: 'Calendario de cursos', icon: '📅' },
   { to: '/admin/participantes', label: 'Participantes', icon: '👥' },
   { to: '/admin/certificados', label: 'Certificados', icon: '📜' },
+  { to: '/admin/autogestivos', label: 'Autogestivos y cintas', icon: '🎬' },
   { to: '/admin/evaluaciones', label: 'Evaluaciones', icon: '⭐' },
   { to: '/admin/auditoria', label: 'Auditoría / ZIP', icon: '📦' },
   { sep: 'Comercial' },
@@ -134,7 +135,7 @@ export default function AdminLayout() {
           </div>
         )}
 
-        <div style={{ padding: '14px 14px 28px', overflowX: 'auto' }}>
+        <div className="cr-legado" style={{ padding: '14px 14px 28px', overflowX: 'auto' }}>
           {loading && <BarraCarga />}{loading && tardando && <AvisoLento enLinea />}<Suspense fallback={<div style={{ color: '#94a3b8', fontSize: 13, padding: 30 }}>Cargando sección...</div>}><Outlet /></Suspense>
         </div>
         <LanzadorAsistente rol="admin" ctx={ctxAsistente} />
@@ -165,7 +166,7 @@ export default function AdminLayout() {
         <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center', padding: '16px 32px 0' }}>
           <Notificaciones />
         </div>
-        <div style={{ padding: '12px 32px 28px' }}>
+        <div className="cr-legado" style={{ padding: '12px 32px 28px' }}>
           {loading && <BarraCarga />}{loading && tardando && <AvisoLento enLinea />}<Suspense fallback={<div style={{ color: '#94a3b8', fontSize: 13, padding: 30 }}>Cargando sección...</div>}><Outlet /></Suspense>
         </div>
       </main>

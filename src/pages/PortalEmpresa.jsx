@@ -204,7 +204,7 @@ export function EmpresaDashboard() {
         </div>
       </div>
 
-      <div style={{ maxWidth: 1180, margin: '0 auto', padding: 'clamp(16px,4vw,28px) clamp(14px,4vw,24px)' }}>
+      <div className="cr-legado" style={{ maxWidth: 1180, margin: '0 auto', padding: 'clamp(16px,4vw,28px) clamp(14px,4vw,24px)' }}>
 
         {/* Banner de prueba */}
         {empresa.tipo_acceso === 'invitado' && diasRestantes !== null && !empresa.exento_pago && (
