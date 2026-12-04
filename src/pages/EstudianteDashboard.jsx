@@ -36,7 +36,8 @@ export default function EstudianteDashboard() {
   const [cursosDisponibles, setCursosDisponibles] = useState([])
   const [asignaciones, setAsignaciones] = useState([])
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState('asignados')
+  const [tab, setTab] = useState('certificados')
+  const [verBeneficios, setVerBeneficios] = useState(false)
   const [modalDatos, setModalDatos] = useState(false)
   const [compartirCert, setCompartirCert] = useState(null)
   const [membresia, setMembresia] = useState(null) // membresía ACTIVA (Lite/Pro/Master) o null
@@ -148,7 +149,7 @@ export default function EstudianteDashboard() {
   // El asistente respeta las mismas reglas de descarga que la pestaña de certificados
   const ctxAsistente = {
     estudiante,
-    irA: t => { setTab(t); window.scrollTo({ top: 0, behavior: 'smooth' }) },
+    irA: t => { if (t === 'recompensas') { setVerBeneficios(true); return } setTab(t); window.scrollTo({ top: 0, behavior: 'smooth' }) },
     descargarConstancia: async cert => {
       if (conMembresia) { await intentarDescargar(cert); return null }
       if (esDeEmpresa) return 'Tu constancia la descarga el área de Recursos Humanos de tu empresa. Pídesela a ellos o consúltala con el QR.'
@@ -192,6 +193,11 @@ export default function EstudianteDashboard() {
         <div style={{ marginBottom: 24 }}>
           <h1 className="cr-titulo" style={{ fontSize: 'clamp(28px,4vw,36px)' }}>Hola, {(estudiante.nombre || '').split(' ')[0]}</h1>
           <p className="cr-suave" style={{ fontSize: 14, marginTop: 6 }}>Tus exámenes, constancias y cursos. Si necesitas algo, pregúntale al Asistente HCD.</p>
+          <div className="est-miembro">
+            <span className={`est-miembro-chip${conMembresia ? ' activa' : ''}`}>{conMembresia ? `Miembro ${membresia.plan_nombre || ''}`.trim() : 'Sin membresía'}</span>
+            <span className="est-miembro-chip">{estudiante.tokens_balance || 0} tokens</span>
+            <button type="button" className="est-miembro-btn" onClick={() => setVerBeneficios(true)}>{conMembresia ? 'Ver mis beneficios y recompensas' : 'Conoce todos los beneficios de ser miembro'}</button>
+          </div>
         </div>
 
         {!loading && <PanelInicioEstudiante estudiante={estudiante} certificados={certificados} conMembresia={conMembresia} />}
@@ -216,69 +222,18 @@ export default function EstudianteDashboard() {
         {/* Tabs */}
         <div className="cr-nav" role="tablist" aria-label="Secciones" style={{ marginBottom: 20 }}>
           {[
-            { id: 'asignados', label: '⚡ Microcredenciales' },
             { id: 'certificados', label: '📜 Mis certificados' },
             { id: 'examenes', label: '📊 Mis exámenes' },
             { id: 'cursos', label: '🎓 Mis cursos' },
             { id: 'vacantes', label: '👔 Vacantes' },
             ...(!esDeEmpresa ? [{ id: 'desbloquear', label: '🔑 Activar curso pagado' }] : []),
             ...(!esDeEmpresa ? [{ id: 'cotizaciones', label: '💼 Mis cotizaciones' }] : []),
-            { id: 'recompensas', label: '🎁 Recompensas y Membresía' },
           ].map(t => (
             <button key={t.id} type="button" role="tab" className="cr-nav-item" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
               {t.label}
             </button>
           ))}
         </div>
-
-        {/* TAB MICROCURSOS ASIGNADOS (solo tipo microcurso) */}
-        {tab === 'asignados' && (() => {
-          const micros = asignaciones.filter(a => a.tipo === 'microcurso' || a.microcurso_titulo)
-          return (
-          <div>
-            {conMembresia ? (
-              <div style={{ background: 'linear-gradient(135deg,#1d4ed8,#1e3a8a)', borderRadius: 14, padding: '18px 22px', marginBottom: 16, color: '#fff' }}>
-                <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 4 }}>⭐ Acceso a microcredenciales incluido en tu membresía {membresia.plan_nombre}</div>
-                <div style={{ fontSize: 13, opacity: .9 }}>Estamos construyendo la plataforma de microcredenciales: cursos cortos con examen y certificación verificable. Cuando esté lista aparecerá aquí y tú ya tendrás acceso.</div>
-              </div>
-            ) : (
-              <div style={{ background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: 14, padding: '14px 18px', marginBottom: 16, color: '#475569', fontSize: 13 }}>
-                🔒 Las microcredenciales se incluyen con cualquier membresía (Lite, Pro o Master). Conócelas en la pestaña <button onClick={() => setTab('recompensas')} style={{ background: 'none', border: 'none', color: '#1d4ed8', fontWeight: 700, cursor: 'pointer', padding: 0, fontSize: 13 }}>Recompensas y Membresía</button>.
-              </div>
-            )}
-            {micros.length === 0 ? (
-              <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 14, padding: 40, textAlign: 'center', color: '#94a3b8' }}>
-                Aún no tienes microcredenciales asignadas.
-              </div>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(300px,1fr))', gap: 14 }}>
-                {micros.map(a => (
-                  <div key={a.id} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 14, padding: '20px 22px' }}>
-                    <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-                      <span style={{ background: '#eff6ff', color: '#1d4ed8', padding: '2px 8px', borderRadius: 20, fontSize: 10, fontWeight: 600 }}>
-                        {a.modalidad_asignacion === 'autogestivo' ? '📱 Autogestivo' : '⚡ Microcurso'}
-                      </span>
-                      <span style={{ background: a.estado === 'completado' ? '#f0fdf4' : '#fef9c3', color: a.estado === 'completado' ? '#059669' : '#92400e', padding: '2px 8px', borderRadius: 20, fontSize: 10, fontWeight: 600 }}>
-                        {a.estado}
-                      </span>
-                    </div>
-                    <h3 style={{ fontSize: 15, fontWeight: 700, color: '#1e293b', marginBottom: 4 }}>{a.microcurso_titulo || a.curso_nombre}</h3>
-                    {a.microcurso?.descripcion && <p style={{ color: '#64748b', fontSize: 12, marginBottom: 8 }}>{a.microcurso.descripcion}</p>}
-                    {a.microcurso?.link_externo ? (
-                      <a href={a.microcurso.link_externo} target="_blank"
-                        style={{ display: 'inline-block', background: '#1d4ed8', color: '#fff', textDecoration: 'none', borderRadius: 7, padding: '8px 18px', fontSize: 13, fontWeight: 700 }}>
-                        Tomar microcurso →
-                      </a>
-                    ) : (
-                      <span style={{ color: '#f59e0b', fontSize: 12 }}>Enlace próximamente disponible</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          )
-        })()}
 
         {/* TAB CERTIFICADOS */}
         {tab === 'certificados' && (
@@ -436,9 +391,17 @@ export default function EstudianteDashboard() {
           <MisCotizacionesEstudiante estudiante={estudiante} />
         )}
 
-        {/* TAB RECOMPENSAS Y MEMBRESÍA */}
-        {tab === 'recompensas' && (
-          <RecompensasTab estudiante={estudiante} onActualizado={(nuevos) => setEstudiante(e => ({ ...e, ...nuevos }))} />
+        {/* Membresía y recompensas: ahora en una ventana junto al nombre */}
+        {verBeneficios && (
+          <div className="est-modal" role="dialog" aria-modal="true" aria-label="Membresía y recompensas" onClick={() => setVerBeneficios(false)}>
+            <div className="est-modal-caja cr-claro cr-legado" onClick={e => e.stopPropagation()}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+                <h2 className="cr-titulo" style={{ fontSize: 24, margin: 0 }}>Membresía y recompensas</h2>
+                <button type="button" className="cr-btn-sec" onClick={() => setVerBeneficios(false)}>Cerrar</button>
+              </div>
+              <RecompensasTab estudiante={estudiante} onActualizado={(nuevos) => setEstudiante(e => ({ ...e, ...nuevos }))} />
+            </div>
+          </div>
         )}
       </div>
 

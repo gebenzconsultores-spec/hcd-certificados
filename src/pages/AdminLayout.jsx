@@ -12,7 +12,7 @@ const NAV = [
   { to: '/admin/confirmados', label: 'Calendario de cursos', icon: '📅' },
   { to: '/admin/participantes', label: 'Participantes', icon: '👥' },
   { to: '/admin/certificados', label: 'Certificados', icon: '📜' },
-  { to: '/admin/autogestivos', label: 'Autogestivos y cintas', icon: '🎬' },
+  { to: '/admin/autogestivos', label: 'Campus autogestivo', icon: '🎬' },
   { to: '/admin/evaluaciones', label: 'Evaluaciones', icon: '⭐' },
   { to: '/admin/auditoria', label: 'Auditoría / ZIP', icon: '📦' },
   { sep: 'Comercial' },

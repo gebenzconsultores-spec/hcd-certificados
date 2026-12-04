@@ -17,6 +17,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(
 
 export default function ExamenPublico() {
   const { cursoId } = useParams()
+  const [esCampus, setEsCampus] = useState(false) // examen final de un curso del Campus
   // cargando | bloqueado | datos | instrucciones | examen | interrumpido | resultado
   const [fase, setFase] = useState('cargando')
   const [curso, setCurso] = useState(null)
@@ -72,6 +73,7 @@ export default function ExamenPublico() {
           }
         } catch (_) {}
 
+        if (porAutogestivo) setEsCampus(true)
         // Validar acceso al examen (examen_sin_fecha salta todo)
         const tienePermisoLibre = registro.examen_sin_fecha === true || porAutogestivo
 
@@ -326,6 +328,7 @@ export default function ExamenPublico() {
           numEvento = cc?.numero_curso
           fechaCurso = cc?.fecha_inicio || null
         } catch (_) {}
+        if (esCampus) { numEvento = null; fechaCurso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' }) }
         const numCurso = numEvento || curso.numero_curso || consec
         const id_unico = `HCD-${numCurso}-${String(consec).padStart(4, '0')}`
         certData = await crearCertificado({
@@ -335,7 +338,7 @@ export default function ExamenPublico() {
           empresa_id: empresaIdCert,
           nombre_participante: participante.nombre,
           nombre_curso: curso.nombre,
-          lugar: curso.lugar_online || 'Online',
+          lugar: esCampus ? 'Campus en línea HCD' : (curso.lugar_online || 'Online'),
           duracion: curso.duracion,
           modalidad: 'online',
           instructor_nombre: 'Néstor Daniel Reyes Díaz',

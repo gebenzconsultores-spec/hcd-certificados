@@ -34,11 +34,12 @@ export async function progresoDe(participanteId) {
   return mapa
 }
 
-export async function marcarLeccion(participanteId, autogestivoId, leccionId, completada) {
+export async function marcarLeccion(participanteId, autogestivoId, leccionId, completada, respuesta) {
   if (completada) {
-    const { error } = await supabase.from('autogestivo_progreso').upsert(
-      { participante_id: participanteId, autogestivo_id: autogestivoId, leccion_id: leccionId },
-      { onConflict: 'participante_id,leccion_id', ignoreDuplicates: true })
+    const fila = { participante_id: participanteId, autogestivo_id: autogestivoId, leccion_id: leccionId }
+    if (respuesta !== undefined) fila.respuesta = respuesta
+    const { error } = await supabase.from('autogestivo_progreso').upsert(fila,
+      { onConflict: 'participante_id,leccion_id', ignoreDuplicates: respuesta === undefined })
     if (error) throw error
   } else {
     const { error } = await supabase.from('autogestivo_progreso').delete().eq('participante_id', participanteId).eq('leccion_id', leccionId)
@@ -57,9 +58,10 @@ export function duracionTexto(min) {
 // ¿Terminó todas las lecciones de un autogestivo? (para habilitar su examen final)
 export async function terminoAutogestivo(participanteId, autogestivoId) {
   const [{ data: lecs }, { data: prog }] = await Promise.all([
-    supabase.from('autogestivo_lecciones').select('id').eq('autogestivo_id', autogestivoId),
+    supabase.from('autogestivo_lecciones').select('id, tipo').eq('autogestivo_id', autogestivoId),
     supabase.from('autogestivo_progreso').select('leccion_id').eq('participante_id', participanteId).eq('autogestivo_id', autogestivoId),
   ])
   const hechas = new Set((prog || []).map(p => p.leccion_id))
-  return (lecs || []).length > 0 && (lecs || []).every(l => hechas.has(l.id))
+  const requeridas = (lecs || []).filter(l => l.tipo !== 'examen')
+  return requeridas.length > 0 && requeridas.every(l => hechas.has(l.id))
 }

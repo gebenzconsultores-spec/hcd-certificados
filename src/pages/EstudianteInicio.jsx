@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { cargarNiveles, calcularCinta } from '../lib/cintas'
 import { listarAutogestivos, progresoDe, duracionTexto } from '../lib/autogestivos'
+import { misInscripciones, ESTADO_INSCRIPCION, dinero } from '../lib/campus'
+import { PagoTransferencia } from '../components/Inscripcion.jsx'
 import { TarjetaCinta } from '../components/Cinta.jsx'
 import './estudiante.css'
 
@@ -14,6 +16,8 @@ export default function PanelInicioEstudiante({ estudiante, certificados, conMem
   const [niveles, setNiveles] = useState(null)
   const [autos, setAutos] = useState(null)
   const [progreso, setProgreso] = useState({})
+  const [inscripciones, setInscripciones] = useState(null)
+  const [recarga, setRecarga] = useState(0)
 
   useEffect(() => {
     let vivo = true
@@ -42,10 +46,16 @@ export default function PanelInicioEstudiante({ estudiante, certificados, conMem
     })().catch(() => vivo && setProximo(null))
 
     cargarNiveles().then(n => vivo && setNiveles(n))
-    listarAutogestivos().then(r => vivo && setAutos(r.lista)).catch(() => vivo && setAutos([]))
-    progresoDe(estudiante.id).then(p => vivo && setProgreso(p)).catch(() => {})
     return () => { vivo = false }
   }, [estudiante.id, certificados])
+
+  useEffect(() => {
+    let vivo = true
+    listarAutogestivos().then(r => vivo && setAutos(r.lista)).catch(() => vivo && setAutos([]))
+    progresoDe(estudiante.id).then(p => vivo && setProgreso(p)).catch(() => {})
+    misInscripciones(estudiante.id).then(l => vivo && setInscripciones(l))
+    return () => { vivo = false }
+  }, [estudiante.id, recarga])
 
   const cinta = niveles ? calcularCinta((certificados || []).map(c => c.nombre_curso), niveles) : null
 
@@ -55,7 +65,7 @@ export default function PanelInicioEstudiante({ estudiante, certificados, conMem
         <ProximoCurso proximo={proximo} />
         {cinta ? <TarjetaCinta info={cinta} niveles={niveles} /> : <div className="cr-vidrio-fuerte est-hueco" />}
       </div>
-      <Autogestivos lista={autos} progreso={progreso} conMembresia={conMembresia} />
+      <CursosCampus cursos={autos} inscripciones={inscripciones} progreso={progreso} estudiante={estudiante} onCambio={() => setRecarga(n => n + 1)} />
     </div>
   )
 }
@@ -104,25 +114,31 @@ function descargarICS(p) {
   document.body.appendChild(a); a.click(); a.remove()
 }
 
-function Autogestivos({ lista, progreso, conMembresia }) {
-  if (lista === null) return null
+function CursosCampus({ cursos, inscripciones, progreso, estudiante, onCambio }) {
+  const [pagando, setPagando] = useState(null)
+  if (cursos === null || inscripciones === null) return null
+  const porId = new Map((cursos || []).map(c => [c.id, c]))
+  const mias = (inscripciones || []).filter(i => porId.has(i.autogestivo_id) && i.estado !== 'cancelado')
   return (
-    <section aria-label="Cursos autogestivos">
+    <section aria-label="Mis cursos del Campus">
       <div className="est-seccion-cabeza">
-        <h2 className="cr-titulo" style={{ fontSize: 22, margin: 0 }}>Cursos autogestivos</h2>
-        <span className="cr-suave" style={{ fontSize: 14 }}>Aprende a tu ritmo, con videos y examen final.</span>
+        <h2 className="cr-titulo" style={{ fontSize: 22, margin: 0 }}>Mis cursos del Campus</h2>
+        <a href="/campus" className="cr-btn-sec" style={{ minHeight: 40 }}>Explorar el Campus</a>
       </div>
-      {!lista.length ? (
-        <div className="cr-vidrio est-vacio">Muy pronto tendrás aquí cursos en video para avanzar a tu ritmo.</div>
+      {!mias.length ? (
+        <div className="cr-vidrio est-vacio">Aún no te inscribes a ningún curso en línea. En el Campus encuentras Core Tools, AMEF, MSA, R&R y TISAX para estudiar a tu ritmo.</div>
       ) : (
         <div className="est-autos">
-          {lista.map(c => {
+          {mias.map(i => {
+            const c = porId.get(i.autogestivo_id)
             const total = (c.lecciones || []).length
             const hechas = progreso[c.id]?.size || 0
             const pct = total ? Math.round((hechas / total) * 100) : 0
-            const bloqueado = c.solo_membresia && !conMembresia
+            const est = ESTADO_INSCRIPCION[i.estado] || {}
+            const acceso = i.estado === 'pagado'
+            const Contenedor = acceso ? 'a' : 'div'
             return (
-              <a key={c.id} href={bloqueado ? undefined : `/estudiante/curso/${c.id}`} className={`est-auto cr-vidrio-fuerte${bloqueado ? ' est-auto-bloq' : ''}`} aria-disabled={bloqueado || undefined}>
+              <Contenedor key={i.id} {...(acceso ? { href: `/estudiante/curso/${c.id}` } : {})} className="est-auto cr-vidrio-fuerte">
                 <div className="est-auto-portada" style={c.imagen_url ? { backgroundImage: `url("${encodeURI(c.imagen_url)}")` } : undefined}>
                   {!c.imagen_url && <span aria-hidden="true">{(c.titulo || '?').slice(0, 1)}</span>}
                   {c.nivel && <span className="est-auto-nivel">{c.nivel}</span>}
@@ -130,16 +146,30 @@ function Autogestivos({ lista, progreso, conMembresia }) {
                 <div className="est-auto-cuerpo">
                   <strong className="est-auto-titulo">{c.titulo}</strong>
                   <span className="cr-suave" style={{ fontSize: 13 }}>{total} {total === 1 ? 'lección' : 'lecciones'}{c.duracion_min ? ` · ${duracionTexto(c.duracion_min)}` : ''}</span>
-                  {bloqueado
-                    ? <span className="est-auto-estado">Incluido con membresía</span>
-                    : <>
-                        <span className="est-progreso-mini" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`Avance de ${c.titulo}`}><span style={{ width: `${pct}%` }} /></span>
-                        <span className="est-auto-estado">{pct === 100 ? 'Terminado' : pct ? `${pct}% · Continuar` : 'Empezar'}</span>
-                      </>}
+                  {acceso ? <>
+                      <span className="est-progreso-mini" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`Avance de ${c.titulo}`}><span style={{ width: `${pct}%` }} /></span>
+                      <span className="est-auto-estado">{pct === 100 ? 'Terminado' : pct ? `${pct}% · Continuar` : 'Empezar'}</span>
+                    </> : <>
+                      <span className="est-ins-estado" style={{ background: est.fondo, color: est.color, alignSelf: 'flex-start' }}>{est.etiqueta}</span>
+                      {(i.estado === 'pendiente_pago' || i.estado === 'rechazado') && (
+                        <button type="button" className="cr-btn" style={{ minHeight: 40, fontSize: 14 }} onClick={() => setPagando(i)}>Pagar {dinero(i.monto)} y subir comprobante</button>
+                      )}
+                      {i.estado === 'rechazado' && i.notas_admin && <span className="cr-suave" style={{ fontSize: 13 }}>Motivo: {i.notas_admin}</span>}
+                      {i.estado === 'comprobante_enviado' && <span className="cr-suave" style={{ fontSize: 13 }}>Estamos validando tu pago; el curso se abrirá solo.</span>}
+                    </>}
                 </div>
-              </a>
+              </Contenedor>
             )
           })}
+        </div>
+      )}
+      {pagando && (
+        <div className="est-modal" role="dialog" aria-modal="true" aria-label="Pago del curso" onClick={() => setPagando(null)}>
+          <div className="est-modal-caja cr-claro" style={{ width: 'min(520px,100%)' }} onClick={e => e.stopPropagation()}>
+            <h2 className="cr-titulo" style={{ fontSize: 22, margin: '0 0 14px' }}>{porId.get(pagando.autogestivo_id)?.titulo}</h2>
+            <PagoTransferencia inscripcion={pagando} participanteId={estudiante.id} onEnviado={() => { setPagando(null); onCambio() }} />
+            <button type="button" className="cr-btn-sec" style={{ marginTop: 12 }} onClick={() => setPagando(null)}>Cerrar</button>
+          </div>
         </div>
       )}
     </section>

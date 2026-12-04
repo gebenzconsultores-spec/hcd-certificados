@@ -2,44 +2,55 @@ import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { fuenteVideo, marcarLeccion, duracionTexto } from '../lib/autogestivos'
+import { misInscripciones, ESTADO_INSCRIPCION, TIPO_LECCION } from '../lib/campus'
 import './estudiante.css'
 
-// Reproductor de un curso autogestivo: módulos y lecciones a la izquierda, lección a la derecha.
+// Aula del curso autogestivo: temario a la izquierda, lección a la derecha.
 export default function EstudianteAutogestivo() {
   const { id } = useParams()
   const navigate = useNavigate()
   const [estudiante, setEstudiante] = useState(null)
   const [curso, setCurso] = useState(null)
   const [lecciones, setLecciones] = useState([])
-  const [hechas, setHechas] = useState(() => new Set())
+  const [progreso, setProgreso] = useState({}) // leccion_id -> { respuesta }
   const [actualId, setActualId] = useState(null)
-  const [error, setError] = useState('')
+  const [bloqueo, setBloqueo] = useState(null)
   const [guardando, setGuardando] = useState(false)
 
   useEffect(() => {
     let est = null
     try { est = JSON.parse(sessionStorage.getItem('estudiante_portal') || 'null') } catch (_) {}
-    if (!est) { navigate('/estudiante/acceso'); return }
+    if (!est) { navigate(`/estudiante/acceso?siguiente=${encodeURIComponent(`/estudiante/curso/${id}`)}`); return }
     setEstudiante(est)
     ;(async () => {
-      const [c, l, p] = await Promise.all([
+      const [c, l, p, ins] = await Promise.all([
         supabase.from('autogestivos').select('*').eq('id', id).maybeSingle(),
         supabase.from('autogestivo_lecciones').select('*').eq('autogestivo_id', id).order('orden').order('created_at'),
-        supabase.from('autogestivo_progreso').select('leccion_id').eq('participante_id', est.id).eq('autogestivo_id', id),
+        supabase.from('autogestivo_progreso').select('leccion_id, respuesta').eq('participante_id', est.id).eq('autogestivo_id', id),
+        misInscripciones(est.id),
       ])
-      if (c.error || !c.data || !c.data.activo) { setError('Este curso no está disponible.'); return }
-      if (c.data.solo_membresia) {
+      if (c.error || !c.data || !c.data.activo) { setBloqueo({ texto: 'Este curso no está disponible.' }); return }
+      const mia = ins.find(i => i.autogestivo_id === id)
+      let acceso = mia?.estado === 'pagado'
+      if (!acceso && c.data.solo_membresia) {
         const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' })
         const { data: mems } = await supabase.from('membresias_alumno').select('periodo_fin').eq('participante_id', est.id).eq('estado', 'activa')
-        const vigente = (mems || []).some(m => !m.periodo_fin || String(m.periodo_fin).slice(0, 10) >= hoy)
-        if (!vigente) { setError('Este curso está incluido en las membresías. Actívala en la pestaña Recompensas y Membresía.'); return }
+        acceso = (mems || []).some(m => !m.periodo_fin || String(m.periodo_fin).slice(0, 10) >= hoy)
+      }
+      if (!acceso) {
+        setCurso(c.data)
+        setBloqueo(mia
+          ? { texto: `Tu inscripción está en estado: ${ESTADO_INSCRIPCION[mia.estado]?.etiqueta || mia.estado}. El curso se abre en cuanto se confirme tu pago.`, accion: { href: '/estudiante/dashboard', texto: 'Ver mi inscripción' } }
+          : { texto: 'Aún no estás inscrito en este curso.', accion: { href: `/campus/${c.data.slug || c.data.id}`, texto: 'Ver el curso en el Campus' } })
+        return
       }
       setCurso(c.data)
       const lista = l.data || []
       setLecciones(lista)
-      const set = new Set((p.data || []).map(x => x.leccion_id))
-      setHechas(set)
-      setActualId((lista.find(x => !set.has(x.id)) || lista[0] || {}).id || null)
+      const mapa = {}
+      for (const x of p.data || []) mapa[x.leccion_id] = { respuesta: x.respuesta }
+      setProgreso(mapa)
+      setActualId((lista.find(x => !mapa[x.id] && x.tipo !== 'examen') || lista[0] || {}).id || null)
     })()
   }, [id])
 
@@ -54,29 +65,33 @@ export default function EstudianteAutogestivo() {
     return m
   }, [lecciones])
 
+  const requeridas = lecciones.filter(l => l.tipo !== 'examen')
+  const hechas = requeridas.filter(l => progreso[l.id]).length
+  const pct = requeridas.length ? Math.round((hechas / requeridas.length) * 100) : 0
+  const listoParaExamen = requeridas.length > 0 && hechas >= requeridas.length
   const idx = lecciones.findIndex(l => l.id === actualId)
   const actual = lecciones[idx]
-  const total = lecciones.length
-  const pct = total ? Math.round((hechas.size / total) * 100) : 0
-  const terminado = total > 0 && hechas.size >= total
 
-  async function alternarHecha(l, valor) {
+  async function completar(l, valor, respuesta) {
     if (!estudiante || guardando) return
     setGuardando(true)
     try {
-      await marcarLeccion(estudiante.id, id, l.id, valor)
-      setHechas(h => { const n = new Set(h); valor ? n.add(l.id) : n.delete(l.id); return n })
-      if (valor && idx < total - 1) setActualId(lecciones[idx + 1].id)
+      await marcarLeccion(estudiante.id, id, l.id, valor, respuesta)
+      setProgreso(p => { const n = { ...p }; if (valor) n[l.id] = { respuesta: respuesta ?? p[l.id]?.respuesta } ; else delete n[l.id]; return n })
+      if (valor && l.tipo !== 'caso' && idx < lecciones.length - 1) setActualId(lecciones[idx + 1].id)
     } catch (e) { alert('No se pudo guardar tu avance: ' + (e.message || '')) }
     finally { setGuardando(false) }
   }
 
-  if (error) return (
+  if (bloqueo) return (
     <div className="cr-fondo cr-claro est-centro">
-      <div className="cr-vidrio-fuerte" style={{ padding: 28, maxWidth: 480, borderRadius: 28 }}>
-        <h1 className="cr-titulo" style={{ fontSize: 24, margin: '0 0 8px' }}>No disponible</h1>
-        <p className="cr-suave" style={{ margin: '0 0 16px' }}>{error}</p>
-        <a className="cr-btn" href="/estudiante/dashboard">Volver a mi panel</a>
+      <div className="cr-vidrio-fuerte" style={{ padding: 28, maxWidth: 520, borderRadius: 28, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <h1 className="cr-titulo" style={{ fontSize: 24, margin: 0 }}>{curso?.titulo || 'Curso no disponible'}</h1>
+        <p className="cr-suave" style={{ margin: 0 }}>{bloqueo.texto}</p>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {bloqueo.accion && <a className="cr-btn" href={bloqueo.accion.href}>{bloqueo.accion.texto}</a>}
+          <a className="cr-btn-sec" href="/estudiante/dashboard">Mi portal</a>
+        </div>
       </div>
     </div>
   )
@@ -86,7 +101,7 @@ export default function EstudianteAutogestivo() {
     <div className="cr-fondo cr-claro">
       <header className="cr-header">
         <div className="est-contenedor" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 64, flexWrap: 'wrap' }}>
-          <a href="/estudiante/dashboard" className="cr-btn-sec">← Mi panel</a>
+          <a href="/estudiante/dashboard" className="cr-btn-sec">← Mi portal</a>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 260px' }}>
             <div className="est-progreso-mini" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Avance del curso"><span style={{ width: `${pct}%` }} /></div>
             <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap' }}>{pct}%</span>
@@ -97,18 +112,18 @@ export default function EstudianteAutogestivo() {
       <div className="est-contenedor est-reproductor">
         <aside className="est-temario cr-vidrio-fuerte" aria-label="Temario">
           <h1 className="cr-titulo" style={{ fontSize: 22, margin: '0 0 4px' }}>{curso.titulo}</h1>
-          <p className="cr-suave" style={{ fontSize: 13, margin: '0 0 14px' }}>{hechas.size} de {total} lecciones{curso.duracion_min ? ` · ${duracionTexto(curso.duracion_min)}` : ''}</p>
+          <p className="cr-suave" style={{ fontSize: 13, margin: '0 0 14px' }}>{hechas} de {requeridas.length} lecciones{curso.duracion_min ? ` · ${duracionTexto(curso.duracion_min)}` : ''}</p>
           {modulos.map(m => (
             <div key={m.nombre} style={{ marginBottom: 12 }}>
               <div className="est-modulo">{m.nombre}</div>
               <ol className="est-lecciones">
                 {m.lecciones.map(l => {
-                  const hecha = hechas.has(l.id)
+                  const hecha = !!progreso[l.id]
                   return (
                     <li key={l.id}>
                       <button type="button" className="est-leccion" aria-current={l.id === actualId ? 'true' : undefined} onClick={() => setActualId(l.id)}>
                         <span className={`est-check${hecha ? ' est-check-ok' : ''}`} aria-hidden="true">{hecha ? '✓' : ''}</span>
-                        <span style={{ minWidth: 0 }}>{l.titulo}{l.duracion_min ? <span className="cr-suave" style={{ fontSize: 12 }}> · {duracionTexto(l.duracion_min)}</span> : null}</span>
+                        <span style={{ minWidth: 0 }}>{l.titulo}<span className="cr-suave" style={{ fontSize: 12, display: 'block' }}>{TIPO_LECCION[l.tipo] || l.tipo}{l.duracion_min ? ` · ${duracionTexto(l.duracion_min)}` : ''}</span></span>
                       </button>
                     </li>
                   )
@@ -116,32 +131,89 @@ export default function EstudianteAutogestivo() {
               </ol>
             </div>
           ))}
-          {terminado && curso.curso_id && (
-            <a className="cr-btn" style={{ width: '100%', marginTop: 6 }} href={`/examen/${curso.curso_id}?autogestivo=${curso.id}`}>Presentar examen final</a>
-          )}
-          {terminado && !curso.curso_id && <p style={{ fontWeight: 700, margin: '6px 0 0' }}>¡Terminaste el curso!</p>}
         </aside>
 
         <main className="est-leccion-vista" aria-live="polite">
           {!actual ? <div className="cr-vidrio-fuerte" style={{ padding: 28, borderRadius: 28 }}>Este curso todavía no tiene lecciones.</div> : (
             <article key={actual.id} className="est-entra">
-              <div className="cr-suave" style={{ fontSize: 13, marginBottom: 4 }}>{actual.modulo || 'Lección'} · {idx + 1} de {total}</div>
+              <div className="cr-suave" style={{ fontSize: 13, marginBottom: 4 }}>{actual.modulo || 'Lección'} · {TIPO_LECCION[actual.tipo] || actual.tipo}</div>
               <h2 className="cr-titulo" style={{ fontSize: 'clamp(24px,3vw,32px)', margin: '0 0 16px' }}>{actual.titulo}</h2>
-              <Video url={actual.video_url} titulo={actual.titulo} />
-              {actual.contenido && <div className="est-contenido cr-vidrio-fuerte">{actual.contenido}</div>}
-              {actual.archivo_url && <a className="cr-btn-sec" href={actual.archivo_url} target="_blank" rel="noopener noreferrer" style={{ marginTop: 14 }}>Descargar material</a>}
+              <Contenido l={actual} curso={curso} progreso={progreso[actual.id]} listoParaExamen={listoParaExamen} faltan={requeridas.length - hechas}
+                guardando={guardando} onCompletar={(resp) => completar(actual, true, resp)} />
               <div className="est-navegacion">
                 <button type="button" className="cr-btn-sec" disabled={idx <= 0} onClick={() => setActualId(lecciones[idx - 1].id)}>Anterior</button>
-                {hechas.has(actual.id)
-                  ? <button type="button" className="cr-btn-sec" disabled={guardando} onClick={() => alternarHecha(actual, false)}>Marcar como no vista</button>
-                  : <button type="button" className="cr-btn" disabled={guardando} onClick={() => alternarHecha(actual, true)}>{idx < total - 1 ? 'Completar y seguir' : 'Completar lección'}</button>}
-                <button type="button" className="cr-btn-sec" disabled={idx >= total - 1} onClick={() => setActualId(lecciones[idx + 1].id)}>Siguiente</button>
+                {actual.tipo !== 'examen' && actual.tipo !== 'caso' && actual.tipo !== 'actividad' && (progreso[actual.id]
+                  ? <button type="button" className="cr-btn-sec" disabled={guardando} onClick={() => completar(actual, false)}>Marcar como no vista</button>
+                  : <button type="button" className="cr-btn" disabled={guardando} onClick={() => completar(actual, true)}>{idx < lecciones.length - 1 ? 'Completar y seguir' : 'Completar lección'}</button>)}
+                <button type="button" className="cr-btn-sec" disabled={idx >= lecciones.length - 1} onClick={() => setActualId(lecciones[idx + 1].id)}>Siguiente</button>
               </div>
             </article>
           )}
         </main>
       </div>
     </div>
+  )
+}
+
+function Contenido({ l, curso, progreso, listoParaExamen, faltan, guardando, onCompletar }) {
+  const [texto, setTexto] = useState(progreso?.respuesta || '')
+  useEffect(() => { setTexto(progreso?.respuesta || '') }, [l.id])
+
+  if (l.tipo === 'examen') return (
+    <div className="est-contenido cr-vidrio-fuerte est-examen">
+      <p style={{ margin: 0 }}>{l.contenido || 'Presenta el examen final para obtener tu constancia.'}</p>
+      {!curso.curso_id ? <p className="cr-suave" style={{ margin: 0 }}>El examen de este curso se está preparando. Te avisaremos cuando esté listo.</p>
+        : listoParaExamen ? <a className="cr-btn" href={`/examen/${curso.curso_id}?autogestivo=${curso.id}`}>Presentar examen final</a>
+        : <p className="cr-suave" style={{ margin: 0 }}>Completa las {faltan} {faltan === 1 ? 'lección que falta' : 'lecciones que faltan'} para habilitar el examen.</p>}
+    </div>
+  )
+
+  const video = l.video_url ? <Video url={l.video_url} titulo={l.titulo} /> : (l.tipo === 'video' ? <div className="est-video est-video-vacio">El video de esta lección estará disponible muy pronto.</div> : null)
+  const material = l.archivo_url ? <a className="cr-btn-sec" href={l.archivo_url} target="_blank" rel="noopener noreferrer" style={{ marginTop: 14 }}>{l.tipo === 'archivo' ? 'Descargar manual' : 'Descargar material'}</a>
+    : l.tipo === 'archivo' ? <p className="cr-suave" style={{ marginTop: 14 }}>El archivo estará disponible muy pronto.</p> : null
+
+  if (l.tipo === 'caso') {
+    const enviado = !!progreso
+    return (
+      <>
+        {video}
+        <div className="est-contenido cr-vidrio-fuerte"><strong>Planteamiento</strong><br />{l.contenido}</div>
+        {material}
+        <div className="est-contenido cr-vidrio-fuerte" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <label htmlFor="caso-resp" style={{ fontWeight: 700 }}>Tu solución</label>
+          <textarea id="caso-resp" className="cr-campo" rows={6} style={{ padding: 14, lineHeight: 1.5 }} value={texto} onChange={e => setTexto(e.target.value)} placeholder="Escribe tu análisis y las acciones que tomarías." />
+          <button type="button" className="cr-btn" style={{ alignSelf: 'flex-start' }} disabled={guardando || texto.trim().length < 20} onClick={() => onCompletar(texto.trim())}>{enviado ? 'Actualizar mi solución' : 'Enviar y ver la resolución'}</button>
+          {texto.trim().length < 20 && !enviado && <span className="cr-suave" style={{ fontSize: 13 }}>Escribe al menos un par de líneas para ver la resolución.</span>}
+        </div>
+        {enviado && l.resolucion && (
+          <div className="est-contenido est-resolucion"><strong>Resolución del caso</strong><br />{l.resolucion}</div>
+        )}
+      </>
+    )
+  }
+
+  if (l.tipo === 'actividad') {
+    const hecha = !!progreso
+    return (
+      <>
+        {video}
+        {l.contenido && <div className="est-contenido cr-vidrio-fuerte"><strong>Instrucciones</strong><br />{l.contenido}</div>}
+        {material}
+        <div className="est-contenido cr-vidrio-fuerte" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <label htmlFor="act-resp" style={{ fontWeight: 700 }}>Tus resultados o conclusiones</label>
+          <textarea id="act-resp" className="cr-campo" rows={4} style={{ padding: 14, lineHeight: 1.5 }} value={texto} onChange={e => setTexto(e.target.value)} />
+          <button type="button" className="cr-btn" style={{ alignSelf: 'flex-start' }} disabled={guardando} onClick={() => onCompletar(texto.trim())}>{hecha ? 'Guardar cambios' : 'Marcar actividad como hecha'}</button>
+        </div>
+      </>
+    )
+  }
+
+  return (
+    <>
+      {video}
+      {l.contenido && <div className="est-contenido cr-vidrio-fuerte">{l.contenido}</div>}
+      {material}
+    </>
   )
 }
 

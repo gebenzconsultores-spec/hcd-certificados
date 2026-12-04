@@ -13,8 +13,8 @@ const OPCIONES = [
     desc: 'Presenta tus exámenes, descarga tus constancias, avanza en tus cursos en video y sube de cinta.',
   },
   {
-    id: 'campus', ruta: '/campus', titulo: 'Campus', cta: 'Explorar cursos',
-    desc: 'Consulta el catálogo de cursos y las fechas de los próximos grupos abiertos. Pide informes o inscríbete.',
+    id: 'campus', ruta: '/campus', titulo: 'Campus', cta: 'Ver cursos en línea',
+    desc: 'Cursos en línea a tu ritmo: Core Tools, AMEF, MSA, R&R y TISAX con videos, manuales, caso práctico y constancia. Revisa el temario sin registrarte.',
   },
 ]
 

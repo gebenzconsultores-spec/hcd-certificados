@@ -29,6 +29,7 @@ const Login = cargar(() => import('./pages/Login.jsx'))
 const RestablecerPassword = cargar(() => import('./pages/RestablecerPassword.jsx'))
 const Verificar = cargar(() => import('./pages/Verificar.jsx'))
 const Campus = cargar(() => import('./pages/Campus.jsx'))
+const CampusCurso = cargar(() => import('./pages/CampusCurso.jsx'))
 const EstudianteAutogestivo = cargar(() => import('./pages/EstudianteAutogestivo.jsx'))
 const AdminAutogestivos = cargar(() => import('./pages/AdminAutogestivos.jsx'))
 const ExamenPublico = cargar(() => import('./pages/ExamenPublico.jsx'))
@@ -87,6 +88,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="/examen/:cursoId" element={<ExamenPublico />} />
           <Route path="/cotizar" element={<RedirigirCotizar />} />
           <Route path="/campus" element={<Campus />} />
+          <Route path="/campus/:slug" element={<CampusCurso />} />
           <Route path="/login" element={<Login />} />
           <Route path="/restablecer" element={<RestablecerPassword />} />
           {/* ── ACCESO EMPRESA ── */}

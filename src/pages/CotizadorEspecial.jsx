@@ -333,7 +333,7 @@ export default function CotizadorEspecial() {
         )}
 
         <div style={{ background: '#1e293b', borderRadius: 12, padding: '16px 22px', color: '#fff', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12, marginBottom: 16 }}>
-          <div style={{ fontSize: 12, color: '#94a3b8' }}>Precio: {money(precio)}{Number(viaticos)>0 ? ' + Viáticos: '+money(viaticos) : ''}{aplicaIva ? ' + IVA: '+money(iva) : ' · Sin IVA'}</div>
+          <div style={{ fontSize: 12, color: '#94a3b8' }}>Precio: {money(precio)}{Number(viaticos)>0 ? ' + Viáticos: '+money(viaticos) : ''}{aplicaIva ? ' + IVA: '+money(iva) : ''}</div>
           <div style={{ fontSize: 22, fontWeight: 800 }}>Total: {money(total)}</div>
         </div>
 

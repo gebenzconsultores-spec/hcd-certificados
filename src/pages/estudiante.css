@@ -71,3 +71,20 @@
 }
 @media (max-width: 480px) { .cinta-tarjeta { flex-direction: column; text-align: center; } .cinta-siguiente { justify-content: center; } }
 @media (prefers-reduced-motion: reduce) { .est-proximo, .cinta-figura, .cinta-pista span, .est-entra { animation: none; } .est-auto:hover { transform: none; } }
+.est-video-vacio { display: flex; align-items: center; justify-content: center; color: #e5dadd; font-size: 15px; padding: 20px; text-align: center; }
+.est-examen { display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+.est-resolucion { margin-top: 16px; background: #edf7f3; border: 1px solid #bfe3d6; border-radius: 22px; animation: est-llega .3s cubic-bezier(.22,1,.36,1) both; }
+
+/* Membresía junto al nombre */
+.est-miembro { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 10px; }
+.est-miembro-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 700; background: #ece6e8; color: #5e4c52; }
+.est-miembro-chip.activa { background: #1f1418; color: #f6d78b; }
+.est-miembro-btn { min-height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid #8B1A1A; background: transparent; color: #8B1A1A; font: 700 13px 'Inter', sans-serif; cursor: pointer; }
+.est-miembro-btn:hover { background: rgba(139, 26, 26, .06); }
+.est-modal { position: fixed; inset: 0; z-index: 1250; background: rgba(20, 8, 12, .45); display: flex; align-items: flex-start; justify-content: center; padding: 4vh 16px; overflow-y: auto; }
+.est-modal-caja { position: relative; width: min(980px, 100%); background: #fbf7f8; border-radius: 28px; padding: 26px; box-shadow: 0 30px 60px -20px rgba(20, 8, 12, .5); animation: est-llega .3s cubic-bezier(.22,1,.36,1) both; }
+
+/* Mis cursos del campus */
+.est-ins { display: flex; flex-direction: column; gap: 10px; }
+.est-ins-fila { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; align-items: center; padding: 16px 18px; border-radius: 22px; }
+.est-ins-estado { display: inline-flex; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
