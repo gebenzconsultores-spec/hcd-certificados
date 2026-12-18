@@ -63,6 +63,7 @@ const AdminEvaluaciones = cargar(() => import('./pages/AdminEvaluaciones.jsx'))
 const AdminSeguimiento = cargar(() => import('./pages/AdminSeguimiento.jsx'))
 const AdminRecompensas = cargar(() => import('./pages/AdminRecompensas.jsx'))
 const AdminSolicitudesAsistente = cargar(() => import('./pages/AdminSolicitudesAsistente.jsx'))
+const AdminAsistente = cargar(() => import('./pages/AdminAsistente.jsx'))
 
 // El cotizador público se retiró: las cotizaciones ahora se piden al Asistente HCD.
 // Los links viejos (/cotizar?ref=...) llevan al inicio conservando el código de referido.
@@ -121,6 +122,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <Route path="seguimiento" element={<AdminSeguimiento />} />
             <Route path="recompensas" element={<AdminRecompensas />} />
             <Route path="solicitudes" element={<AdminSolicitudesAsistente />} />
+            <Route path="asistente" element={<AdminAsistente />} />
             <Route path="autogestivos" element={<AdminAutogestivos />} />
             <Route path="equipo" element={<AdminEquipo />} />
           </Route>

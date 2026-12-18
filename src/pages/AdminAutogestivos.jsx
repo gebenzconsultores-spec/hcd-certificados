@@ -1,14 +1,21 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
 import { fuenteVideo, duracionTexto } from '../lib/autogestivos'
 import { NIVELES_POR_DEFECTO } from '../lib/cintas'
 import { Karateka } from '../components/Cinta.jsx'
+import GeneradorIA from './campus-admin/GeneradorIA.jsx'
+import AvanceAlumnos from './campus-admin/AvanceAlumnos.jsx'
+import RuletaAdmin from './campus-admin/RuletaAdmin.jsx'
+import { EditorDiapositivas, EditorJuego, EditorOpciones } from './campus-admin/EditorInteractivo.jsx'
+import { regenerarLeccion, limpiarDiapositiva, limpiarJuego } from '../lib/campusIA'
 import './admin-autogestivos.css'
+import './campus-admin/campus-admin.css'
 
 const FALTA_SQL = 'Falta activar el Campus en la base de datos. Ejecuta sql_campus_autogestivos_cintas.sql y sql_campus_inscripciones.sql en Supabase (SQL Editor) y recarga.'
 const esFaltaTabla = e => /does not exist|schema cache/i.test(e?.message || '')
 
-const VISTAS = [['inscripciones', 'Inscripciones'], ['cursos', 'Cursos'], ['cupones', 'Cupones'], ['pago', 'Datos de pago'], ['cintas', 'Cintas']]
+const VISTAS = [['inscripciones', 'Inscripciones'], ['avance', 'Alumnos y avance'], ['cursos', 'Cursos'], ['ruleta', 'Ruleta y premios'], ['cupones', 'Cupones'], ['pago', 'Datos de pago'], ['cintas', 'Cintas']]
 
 export default function AdminAutogestivos() {
   const [vista, setVista] = useState('inscripciones')
@@ -24,7 +31,9 @@ export default function AdminAutogestivos() {
         </div>
       </header>
       {vista === 'inscripciones' && <Inscripciones />}
+      {vista === 'avance' && <AvanceAlumnos />}
       {vista === 'cursos' && <Cursos />}
+      {vista === 'ruleta' && <RuletaAdmin />}
       {vista === 'cupones' && <Cupones />}
       {vista === 'pago' && <DatosPago />}
       {vista === 'cintas' && <Cintas />}
@@ -33,13 +42,14 @@ export default function AdminAutogestivos() {
 }
 
 // ─────────────────────────────── Cursos ───────────────────────────────
-const VACIO = { titulo: '', subtitulo: '', descripcion: '', nivel: '', imagen_url: '', curso_id: '', solo_membresia: false, activo: false, precio: '', precio_antes: '', instructor: '', dirigido_a: '', requisitos: '', que_aprenderas: [], slug: '' }
+const VACIO = { duracion_manual_min: '', dias_para_terminar: 30, titulo: '', subtitulo: '', descripcion: '', nivel: '', imagen_url: '', curso_id: '', solo_membresia: false, activo: false, precio: '', precio_antes: '', instructor: '', dirigido_a: '', requisitos: '', que_aprenderas: [], slug: '' }
 
 function Cursos() {
   const [lista, setLista] = useState(null)
   const [error, setError] = useState('')
   const [catalogo, setCatalogo] = useState([])
   const [selId, setSelId] = useState(null)
+  const [generador, setGenerador] = useState(false)
 
   async function cargar() {
     const { data, error: e } = await supabase.from('autogestivos').select('*, lecciones:autogestivo_lecciones(id, duracion_min)').order('orden').order('created_at')
@@ -64,19 +74,24 @@ function Cursos() {
   return (
     <div className="aa-columnas">
       <aside className="aa-lista">
-        <button type="button" className="cr-btn" onClick={nuevo} style={{ width: '100%' }}>+ Nuevo curso</button>
+        <button type="button" className="aa-ia-btn" onClick={() => setGenerador(true)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" /></svg>
+          Crear curso con IA
+        </button>
+        <button type="button" className="cr-btn-sec" onClick={nuevo} style={{ width: '100%' }}>+ Curso en blanco</button>
         {!lista.length && <p className="cr-suave" style={{ fontSize: 14 }}>Aún no hay cursos. Crea el primero y agrégale lecciones con video.</p>}
         {lista.map(c => (
           <button key={c.id} type="button" className="aa-item cr-vidrio-fuerte" aria-pressed={c.id === selId} onClick={() => setSelId(c.id)}>
             <span style={{ fontWeight: 700 }}>{c.titulo}</span>
-            <span className="cr-suave" style={{ fontSize: 13 }}>{(c.lecciones || []).length} lecciones · {c.precio === null || c.precio === undefined ? 'sin precio' : '$' + Number(c.precio).toLocaleString('es-MX')} · <span className={c.activo ? 'aa-pub' : 'aa-borr'}>{c.activo ? 'Publicado' : 'Borrador'}</span></span>
+            <span className="cr-suave" style={{ fontSize: 13 }}>{(c.lecciones || []).length} lecciones · {c.precio === null || c.precio === undefined ? 'sin precio' : '$' + Number(c.precio).toLocaleString('es-MX')} · <span className={c.activo ? 'aa-pub' : 'aa-borr'}>{c.activo ? 'Publicado' : 'Borrador'}</span>{c.revision_ia === 'pendiente' ? <> · <span className="aa-ia-pend">Revisión IA</span></> : null}</span>
           </button>
         ))}
       </aside>
       <div style={{ minWidth: 0 }}>
         {sel ? <EditorCurso key={sel.id} curso={sel} catalogo={catalogo} onCambio={cargar} onBorrado={() => { setSelId(null); cargar() }} />
-          : <div className="cr-vidrio aa-vacio">Elige un curso de la lista o crea uno nuevo.</div>}
+          : <div className="cr-vidrio aa-vacio">Elige un curso de la lista, o presiona "Crear curso con IA" y sube tus documentos.</div>}
       </div>
+      {generador && <GeneradorIA onCerrar={() => setGenerador(false)} onCreado={async id => { setGenerador(false); await cargar(); setSelId(id) }} />}
     </div>
   )
 }
@@ -90,7 +105,7 @@ async function subirArchivo(archivo, carpeta) {
 }
 
 function EditorCurso({ curso, catalogo, onCambio, onBorrado }) {
-  const [f, setF] = useState({ ...VACIO, ...curso, curso_id: curso.curso_id || '', precio: curso.precio ?? '', precio_antes: curso.precio_antes ?? '', aprender: (curso.que_aprenderas || []).join('\n') })
+  const [f, setF] = useState({ ...VACIO, ...curso, curso_id: curso.curso_id || '', precio: curso.precio ?? '', precio_antes: curso.precio_antes ?? '', horas: curso.duracion_manual_min ? String(Math.round(curso.duracion_manual_min / 6) / 10) : '', dias_para_terminar: curso.dias_para_terminar ?? 30, aprender: (curso.que_aprenderas || []).join('\n') })
   const [lecciones, setLecciones] = useState(null)
   const [guardando, setGuardando] = useState(false)
   const [aviso, setAviso] = useState('')
@@ -111,7 +126,7 @@ function EditorCurso({ curso, catalogo, onCambio, onBorrado }) {
     const titulo = f.titulo.trim() || 'Sin título'
     const slug = (f.slug || titulo).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)
     const datos = { titulo, slug, subtitulo: f.subtitulo || null, descripcion: f.descripcion || null, nivel: f.nivel || null, imagen_url: f.imagen_url || null, curso_id: f.curso_id || null,
-      solo_membresia: !!f.solo_membresia, activo: !!f.activo, duracion_min: minutos || null, precio: num(f.precio), precio_antes: num(f.precio_antes),
+      solo_membresia: !!f.solo_membresia, activo: !!f.activo, duracion_manual_min: num(f.horas) ? Math.round(num(f.horas) * 60) : null, duracion_min: (num(f.horas) ? Math.round(num(f.horas) * 60) : null) || minutos || null, dias_para_terminar: Math.max(1, Number(f.dias_para_terminar) || 30), precio: num(f.precio), precio_antes: num(f.precio_antes),
       instructor: f.instructor || null, dirigido_a: f.dirigido_a || null, requisitos: f.requisitos || null,
       que_aprenderas: String(f.aprender || '').split('\n').map(x => x.trim()).filter(Boolean), updated_at: new Date().toISOString(), ...extra }
     const { error } = await supabase.from('autogestivos').update(datos).eq('id', curso.id)
@@ -151,6 +166,18 @@ function EditorCurso({ curso, catalogo, onCambio, onBorrado }) {
 
   return (
     <div className="aa-editor">
+      {f.revision_ia === 'pendiente' && (
+        <div className="aa-ia-banda" role="status">
+          <div>
+            <strong>Curso diseñado con IA · revisión pendiente</strong>
+            <span>Revisa cada lección (diapositivas, narración, juego y caso), corrige lo necesario y aprueba. {curso.fuente_ia?.archivos?.length ? `Fuente: ${curso.fuente_ia.archivos.join(', ')}${curso.fuente_ia.web ? ' + búsqueda web' : ''}.` : ''}</span>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="cr-btn-sec" onClick={() => guardar({ revision_ia: 'aprobado' })} disabled={guardando}>Aprobar</button>
+            <button type="button" className="cr-btn" onClick={() => guardar({ revision_ia: 'aprobado', activo: true })} disabled={guardando}>Aprobar y publicar</button>
+          </div>
+        </div>
+      )}
       <section className="cr-vidrio-fuerte aa-panel">
         <div className="aa-panel-cabeza">
           <h2 className="cr-titulo" style={{ fontSize: 22, margin: 0 }}>Datos del curso</h2>
@@ -165,6 +192,8 @@ function EditorCurso({ curso, catalogo, onCambio, onBorrado }) {
           <Campo id="ag-sub" etiqueta="Subtítulo (una línea)" ancho><input id="ag-sub" className="cr-campo" value={f.subtitulo || ''} onChange={e => c('subtitulo')(e.target.value)} /></Campo>
           <Campo id="ag-precio" etiqueta="Precio (MXN)"><input id="ag-precio" className="cr-campo" type="number" min="0" step="1" value={f.precio} onChange={e => c('precio')(e.target.value)} placeholder="Vacío = Próximamente" /></Campo>
           <Campo id="ag-antes" etiqueta="Precio anterior (tachado, opcional)"><input id="ag-antes" className="cr-campo" type="number" min="0" step="1" value={f.precio_antes} onChange={e => c('precio_antes')(e.target.value)} /></Campo>
+          <Campo id="ag-horas" etiqueta={`Duración del curso (horas)${minutos ? ` · lecciones suman ${duracionTexto(minutos)}` : ''}`}><input id="ag-horas" className="cr-campo" type="number" min="0" step="0.5" value={f.horas} onChange={e => c('horas')(e.target.value)} placeholder="Vacío = suma de lecciones" /></Campo>
+          <Campo id="ag-dias" etiqueta="Días para terminar (fichas y premios)"><input id="ag-dias" className="cr-campo" type="number" min="1" value={f.dias_para_terminar} onChange={e => c('dias_para_terminar')(e.target.value)} /></Campo>
           <Campo id="ag-desc" etiqueta="Descripción" ancho><textarea id="ag-desc" className="cr-campo aa-area" rows={3} value={f.descripcion || ''} onChange={e => c('descripcion')(e.target.value)} placeholder="De qué trata el curso." /></Campo>
           <Campo id="ag-apr" etiqueta="Lo que aprenderás (una idea por renglón)" ancho><textarea id="ag-apr" className="cr-campo aa-area" rows={4} value={f.aprender || ''} onChange={e => c('aprender')(e.target.value)} /></Campo>
           <Campo id="ag-para" etiqueta="¿Para quién es?"><textarea id="ag-para" className="cr-campo aa-area" rows={2} value={f.dirigido_a || ''} onChange={e => c('dirigido_a')(e.target.value)} /></Campo>
@@ -202,7 +231,7 @@ function EditorCurso({ curso, catalogo, onCambio, onBorrado }) {
             <h2 className="cr-titulo" style={{ fontSize: 22, margin: 0 }}>Lecciones</h2>
             <p className="cr-suave" style={{ margin: '4px 0 0', fontSize: 14 }}>{(lecciones || []).length} lecciones{minutos ? ` · ${duracionTexto(minutos)}` : ''}. Agrúpalas por módulo; el alumno las ve en este orden.</p>
           </div>
-          <button type="button" className="cr-btn" onClick={() => setEditando({ autogestivo_id: curso.id, tipo: 'video', modulo: (lecciones || []).slice(-1)[0]?.modulo || 'Módulo 1', orden: (lecciones?.length || 0) + 1 })}>+ Agregar lección</button>
+          <button type="button" className="cr-btn" onClick={() => setEditando({ autogestivo_id: curso.id, tipo: 'presentacion', modulo: (lecciones || []).slice(-1)[0]?.modulo || 'Módulo 1', orden: (lecciones?.length || 0) + 1 })}>+ Agregar lección</button>
         </div>
         {lecciones === null ? <div className="cr-suave">Cargando…</div> : !lecciones.length ? <p className="cr-suave" style={{ margin: 0 }}>Sin lecciones todavía.</p> : (
           <ol className="aa-lecciones">
@@ -211,7 +240,7 @@ function EditorCurso({ curso, catalogo, onCambio, onBorrado }) {
                 <span className="aa-num">{i + 1}</span>
                 <span style={{ minWidth: 0 }}>
                   <strong>{l.titulo}</strong><br />
-                  <span className="cr-suave" style={{ fontSize: 13 }}>{l.modulo || 'Sin módulo'} · {({ video: 'Video', lectura: 'Lectura', archivo: 'Manual', actividad: 'Actividad', caso: 'Caso', examen: 'Examen' })[l.tipo] || l.tipo}{l.vista_previa ? ' · muestra gratis' : ''}{l.duracion_min ? ` · ${l.duracion_min} min` : ''}{l.video_url && !fuenteVideo(l.video_url) ? ' · liga no válida' : ''}</span>
+                  <span className="cr-suave" style={{ fontSize: 13 }}>{l.modulo || 'Sin módulo'} · {({ presentacion: 'Presentación', video: 'Video', lectura: 'Lectura', archivo: 'Manual', actividad: 'Actividad', caso: 'Caso', examen: 'Examen' })[l.tipo] || l.tipo}{l.tipo === 'presentacion' ? ` · ${(l.diapositivas || []).length} diapositivas` : ''}{l.juego?.tipo ? ' · con juego' : ''}{l.tipo === 'caso' && l.opciones?.length ? ' · con decisiones' : ''}{l.vista_previa ? ' · muestra gratis' : ''}{l.duracion_min ? ` · ${l.duracion_min} min` : ''}{l.video_url && !fuenteVideo(l.video_url) ? ' · liga no válida' : ''}</span>
                 </span>
                 <span className="aa-leccion-btns">
                   <button type="button" className="aa-mini" onClick={() => mover(l, -1)} disabled={i === 0} aria-label="Subir">↑</button>
@@ -225,13 +254,15 @@ function EditorCurso({ curso, catalogo, onCambio, onBorrado }) {
         )}
       </section>
 
-      {editando && <EditorLeccion leccion={editando} onCerrar={() => setEditando(null)} onGuardado={() => { setEditando(null); cargarLecciones(); onCambio() }} />}
+      {editando && <EditorLeccion leccion={editando} curso={curso} onCerrar={() => setEditando(null)} onGuardado={() => { setEditando(null); cargarLecciones(); onCambio() }} />}
     </div>
   )
 }
 
-function EditorLeccion({ leccion, onCerrar, onGuardado }) {
-  const [f, setF] = useState({ modulo: '', titulo: '', tipo: 'video', video_url: '', archivo_url: '', contenido: '', resolucion: '', vista_previa: false, duracion_min: '', ...leccion })
+function EditorLeccion({ leccion, curso, onCerrar, onGuardado }) {
+  const [f, setF] = useState({ modulo: '', titulo: '', tipo: 'presentacion', video_url: '', archivo_url: '', contenido: '', resolucion: '', vista_previa: false, duracion_min: '', diapositivas: [], juego: null, opciones: [], audio_url: '', ...leccion })
+  const [regenerando, setRegenerando] = useState(false)
+  const [version, setVersion] = useState(0)
   const [subiendo, setSubiendo] = useState('')
   const [guardando, setGuardando] = useState(false)
   const c = k => v => setF(p => ({ ...p, [k]: v }))
@@ -247,19 +278,32 @@ function EditorLeccion({ leccion, onCerrar, onGuardado }) {
     finally { setSubiendo('') }
   }
 
+  async function regenerar() {
+    if (f.diapositivas?.length && !window.confirm('Se reemplazarán las diapositivas y el juego de esta lección. ¿Continuar?')) return
+    setRegenerando(true)
+    try {
+      const r = await regenerarLeccion({ cursoTitulo: curso?.titulo, nivel: curso?.nivel, leccion: f, juego: f.juego?.tipo || 'quiz' })
+      setF(p => ({ ...p, diapositivas: (r.diapositivas || []).map(limpiarDiapositiva), juego: limpiarJuego(r.juego) || p.juego }))
+      setVersion(v => v + 1)
+    } catch (err) { alert(err.message) }
+    finally { setRegenerando(false) }
+  }
+
   async function guardar(e) {
     e.preventDefault()
     if (!f.titulo.trim()) { alert('Escribe el título de la lección.'); return }
     setGuardando(true)
-    const datos = { autogestivo_id: f.autogestivo_id, modulo: f.modulo || null, titulo: f.titulo.trim(), tipo: f.tipo, video_url: f.video_url || null, archivo_url: f.archivo_url || null, contenido: f.contenido || null, resolucion: f.tipo === 'caso' ? (f.resolucion || null) : null, vista_previa: !!f.vista_previa, duracion_min: Number(f.duracion_min) || null, orden: f.orden || 0 }
+    const datos = { autogestivo_id: f.autogestivo_id, modulo: f.modulo || null, titulo: f.titulo.trim(), tipo: f.tipo, video_url: f.video_url || null, archivo_url: f.archivo_url || null, contenido: f.contenido || null, resolucion: f.tipo === 'caso' ? (f.resolucion || null) : null, vista_previa: !!f.vista_previa, duracion_min: Number(f.duracion_min) || null, orden: f.orden || 0,
+      diapositivas: f.tipo === 'presentacion' ? (f.diapositivas || []).map(d => ({ ...d, puntos: (d.puntos || []).map(x => String(x).trim()).filter(Boolean) })) : (f.diapositivas?.length ? f.diapositivas : null),
+      juego: f.tipo !== 'examen' && f.juego?.tipo ? f.juego : null, opciones: f.tipo === 'caso' && f.opciones?.length ? f.opciones.filter(o => o.texto?.trim()) : null, audio_url: f.audio_url || null }
     const r = f.id ? await supabase.from('autogestivo_lecciones').update(datos).eq('id', f.id) : await supabase.from('autogestivo_lecciones').insert(datos)
     setGuardando(false)
     if (r.error) { alert('No se pudo guardar: ' + r.error.message); return }
     onGuardado()
   }
 
-  return (
-    <div className="aa-modal" role="dialog" aria-modal="true" aria-label={f.id ? 'Editar lección' : 'Nueva lección'} onClick={onCerrar}>
+  return createPortal(
+    <div className="aa-modal cr-claro" role="dialog" aria-modal="true" aria-label={f.id ? 'Editar lección' : 'Nueva lección'} onClick={onCerrar}>
       <form className="aa-modal-caja cr-claro" onClick={e => e.stopPropagation()} onSubmit={guardar}>
         <h2 className="cr-titulo" style={{ fontSize: 22, margin: 0 }}>{f.id ? 'Editar lección' : 'Nueva lección'}</h2>
         <div className="aa-form">
@@ -268,11 +312,26 @@ function EditorLeccion({ leccion, onCerrar, onGuardado }) {
           <Campo id="lc-titulo" etiqueta="Título" ancho><input id="lc-titulo" className="cr-campo" value={f.titulo} onChange={e => c('titulo')(e.target.value)} autoFocus /></Campo>
           <Campo id="lc-tipo" etiqueta="Tipo" ancho>
             <div className="cr-segmentos" role="radiogroup" aria-label="Tipo de lección">
-              {[['video', 'Video'], ['lectura', 'Lectura'], ['archivo', 'Manual'], ['actividad', 'Actividad'], ['caso', 'Caso'], ['examen', 'Examen']].map(([v, t]) => (
+              {[['presentacion', 'Presentación'], ['video', 'Video'], ['lectura', 'Lectura'], ['archivo', 'Manual'], ['actividad', 'Actividad'], ['caso', 'Caso'], ['examen', 'Examen']].map(([v, t]) => (
                 <button key={v} type="button" role="radio" aria-checked={f.tipo === v} aria-selected={f.tipo === v} className="cr-pestana" onClick={() => c('tipo')(v)}>{t}</button>
               ))}
             </div>
           </Campo>
+          {f.tipo === 'presentacion' && (
+            <div className="aa-ancho" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <EditorDiapositivas valor={f.diapositivas} onChange={c('diapositivas')} subirAudio={a => subirArchivo(a, 'audios')} />
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button type="button" className="cr-btn-sec" disabled={regenerando || !f.titulo.trim()} onClick={regenerar}>{regenerando ? 'La IA está rediseñando…' : 'Rediseñar con IA'}</button>
+                <span className="cr-suave" style={{ fontSize: 13 }}>Usa el título, el objetivo y las diapositivas actuales para proponer una versión nueva (reemplaza diapositivas y juego).</span>
+              </div>
+              <Campo id="lc-audio" etiqueta="Narración completa en un solo audio (opcional; si la subes, reemplaza las voces por diapositiva)" ancho>
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {f.audio_url && <><audio src={f.audio_url} controls preload="none" style={{ height: 36, maxWidth: '100%' }} /><button type="button" className="aa-mini" onClick={() => c('audio_url')('')}>Quitar</button></>}
+                  <label className="cr-btn-sec" style={{ cursor: 'pointer' }}>{subiendo === 'audio_url' ? 'Subiendo…' : f.audio_url ? 'Cambiar audio' : 'Subir audio'}<input type="file" accept="audio/*" hidden onChange={e => subir(e, 'audio_url', 'audios')} disabled={!!subiendo} /></label>
+                </div>
+              </Campo>
+            </div>
+          )}
           {f.tipo !== 'examen' && (
             <Campo id="lc-video" etiqueta={f.tipo === 'video' ? 'Video: liga de YouTube, Vimeo o Drive, o sube el archivo' : 'Video (opcional)'} ancho>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
@@ -285,11 +344,13 @@ function EditorLeccion({ leccion, onCerrar, onGuardado }) {
           <Campo id="lc-texto" etiqueta={{ lectura: 'Contenido de la lectura', actividad: 'Instrucciones de la actividad', caso: 'Planteamiento del caso', examen: 'Indicaciones del examen' }[f.tipo] || 'Notas de la lección (opcional)'} ancho>
             <textarea id="lc-texto" className="cr-campo aa-area" rows={['lectura', 'caso'].includes(f.tipo) ? 8 : 3} value={f.contenido || ''} onChange={e => c('contenido')(e.target.value)} />
           </Campo>
+          {f.tipo === 'caso' && <div className="aa-ancho"><EditorOpciones valor={f.opciones} onChange={c('opciones')} /></div>}
           {f.tipo === 'caso' && (
             <Campo id="lc-resol" etiqueta="Resolución del caso (el alumno la ve después de enviar su solución)" ancho>
               <textarea id="lc-resol" className="cr-campo aa-area" rows={6} value={f.resolucion || ''} onChange={e => c('resolucion')(e.target.value)} />
             </Campo>
           )}
+          {f.tipo !== 'examen' && f.tipo !== 'caso' && <div className="aa-ancho"><EditorJuego key={version} valor={f.juego} onChange={c('juego')} /></div>}
           {f.tipo === 'examen' && <p className="cr-suave aa-ancho" style={{ margin: 0, fontSize: 14 }}>El examen es el del curso elegido en "Examen final" (datos del curso). Al aprobarlo se emite la constancia igual que en el admin.</p>}
           <label className="aa-check"><input type="checkbox" checked={!!f.vista_previa} onChange={e => c('vista_previa')(e.target.checked)} /> Clase de muestra: se puede ver gratis en la ficha pública</label>
           <Campo id="lc-arch" etiqueta="Material descargable (PDF, Excel…)" ancho>
@@ -304,7 +365,8 @@ function EditorLeccion({ leccion, onCerrar, onGuardado }) {
           <button type="button" className="cr-btn-sec" onClick={onCerrar}>Cancelar</button>
         </div>
       </form>
-    </div>
+    </div>,
+    document.body
   )
 }
 

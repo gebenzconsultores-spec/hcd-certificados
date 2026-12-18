@@ -29,9 +29,16 @@ export async function cursoCampus(slugOId) {
   if (error) throw FALTA.test(error.message || '') ? new Error(CAMPUS_SIN_SQL) : error
   if (!data || !data.activo) return null
   const { data: lecciones } = await supabase.from('autogestivo_lecciones')
-    .select('id, modulo, titulo, tipo, duracion_min, vista_previa, video_url, contenido, orden')
+    .select('id, modulo, titulo, tipo, duracion_min, vista_previa, orden')
     .eq('autogestivo_id', data.id).order('orden').order('created_at')
-  return { ...data, lecciones: lecciones || [] }
+  // Solo las clases de muestra traen su contenido a la ficha pública
+  const muestras = (lecciones || []).filter(l => l.vista_previa).map(l => l.id)
+  let detalle = []
+  if (muestras.length) {
+    const r = await supabase.from('autogestivo_lecciones').select('id, video_url, contenido, diapositivas, audio_url').in('id', muestras)
+    detalle = r.error ? (await supabase.from('autogestivo_lecciones').select('id, video_url, contenido').in('id', muestras)).data || [] : r.data || []
+  }
+  return { ...data, lecciones: (lecciones || []).map(l => ({ ...l, ...(detalle.find(d => d.id === l.id) || {}) })) }
 }
 
 export async function configPago() {
@@ -52,7 +59,23 @@ export async function inscribir({ cursoId, nombre, correo, whatsapp, cupon, part
   })
   if (error) throw FALTA.test(error.message || '') ? new Error(CAMPUS_SIN_SQL) : error
   if (data?.error) throw new Error(data.error)
+  // Si llegó con liga de recomendación, se registra quién lo recomendó (para los premios de la ruleta)
+  const ref = refGuardado()
+  if (ref && (data?.participante_id || participanteId)) {
+    supabase.rpc('campus_asignar_referido', { p_participante: data.participante_id || participanteId, p_codigo: ref }).then(() => {}, () => {})
+  }
   return data
+}
+
+// Liga de recomendación (?ref=CODIGO): se guarda en el navegador hasta que la persona se inscribe
+export function guardarRef() {
+  try {
+    const ref = new URLSearchParams(window.location.search).get('ref')
+    if (ref) localStorage.setItem('hcd_ref', ref.slice(0, 40))
+  } catch (_) {}
+}
+export function refGuardado() {
+  try { return localStorage.getItem('hcd_ref') || '' } catch (_) { return '' }
 }
 
 export async function subirComprobante({ inscripcionId, participanteId, archivo, referencia }) {
@@ -83,4 +106,4 @@ export const ESTADO_INSCRIPCION = {
   cancelado: { etiqueta: 'Cancelado', fondo: '#ece6e8', color: '#5e4c52' },
 }
 
-export const TIPO_LECCION = { video: 'Video', lectura: 'Lectura', archivo: 'Manual', actividad: 'Actividad', examen: 'Examen', caso: 'Caso práctico' }
+export const TIPO_LECCION = { presentacion: 'Presentación interactiva', video: 'Video', lectura: 'Lectura', archivo: 'Manual', actividad: 'Actividad', examen: 'Examen', caso: 'Caso práctico' }

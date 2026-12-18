@@ -123,7 +123,7 @@ export async function procesar({ texto = '', archivo = null, rol, ctx, estado, h
     if (estado.flujo?.tipo === 'cotizacion') return await continuarCotizacion({ texto, ctx, estado, historial })
 
     let r = null
-    try { r = await interpretarConIA({ texto, rol, historial }) } catch (_) { r = null }
+    try { r = await interpretarConIA({ texto, rol, historial, ctx }) } catch (_) { r = null }
     if (r?.respuesta && !r.intencion) return [bot(r.respuesta)]
     if (!r?.intencion) r = intencionPorReglas(texto, rol)
     if (!r) {

@@ -72,6 +72,7 @@ const GRUPOS = [
     { to: '/admin/precios', label: 'Precios y catálogo', icon: I.etiqueta },
     { to: '/admin/cotizador-config', label: 'Config. cotizador', icon: I.ajustes },
     { to: '/admin/equipo', label: 'Equipo y permisos', icon: I.candado },
+    { to: '/admin/asistente', label: 'Asistente HCD', icon: I.chispa },
   ] },
 ]
 const TODAS = GRUPOS.flatMap(g => g.items.map(it => ({ ...it, grupo: g.titulo })))

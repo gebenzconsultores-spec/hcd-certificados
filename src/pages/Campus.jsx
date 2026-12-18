@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { PantallaCristal } from '../components/Cristal.jsx'
-import { catalogoCampus, dinero, sesionEstudiante } from '../lib/campus'
+import { catalogoCampus, dinero, sesionEstudiante, guardarRef } from '../lib/campus'
 import { duracionTexto } from '../lib/autogestivos'
 import './campus.css'
 
@@ -12,6 +12,7 @@ export default function Campus() {
   const [nivel, setNivel] = useState('todos')
   const sesion = sesionEstudiante()
 
+  useEffect(() => { guardarRef() }, [])
   useEffect(() => { catalogoCampus().then(setCursos).catch(e => { setError(e.message); setCursos([]) }) }, [])
 
   const filtrados = useMemo(() => {

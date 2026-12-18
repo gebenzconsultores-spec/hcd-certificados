@@ -60,7 +60,7 @@
 .est-video iframe, .est-video video { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .est-contenido { margin-top: 16px; padding: 20px 22px; border-radius: 22px; font-size: 16px; line-height: 1.65; white-space: pre-line; }
 .est-navegacion { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; margin-top: 18px; }
-.est-entra { animation: est-llega .3s var(--sal) both; }
+.est-entra { animation: est-llega .3s var(--sal) backwards; }
 
 @keyframes est-llega { from { opacity: 0; transform: translateY(8px) } to { opacity: 1; transform: none } }
 @keyframes est-crece { from { transform: scaleX(0) } to { transform: scaleX(1) } }
@@ -105,3 +105,10 @@
 .imp-etiqueta { align-self: flex-start; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; background: rgba(246,215,139,.16); color: #f6d78b; }
 .imp-etiqueta-clara { background: rgba(139,26,26,.08); color: #8B1A1A; }
 @media (prefers-reduced-motion: reduce) { .imp-miembro { animation: none; } }
+
+/* Plazo para ganar fichas y aviso de fichas ganadas */
+.est-plazo { font: 600 13px 'Inter', sans-serif; padding: 6px 12px; border-radius: 999px; background: #fff4d6; color: #7a4a00; white-space: nowrap; }
+.est-plazo-urge { background: #fbe0dd; color: #8f1d14; }
+.est-ficha { position: sticky; top: 76px; z-index: 5; margin-bottom: 12px; padding: 12px 16px; border-radius: 14px; background: linear-gradient(135deg, #fff4d6, #fde9b8); color: #5a3a00; font-weight: 700; box-shadow: 0 12px 26px -16px rgba(120,80,0,.6); animation: est-ficha .45s cubic-bezier(.22,1,.36,1) both; }
+@keyframes est-ficha { from { opacity: 0; transform: translateY(-8px) scale(.98) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .est-ficha { animation: none; } }

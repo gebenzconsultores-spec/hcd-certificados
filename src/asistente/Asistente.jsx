@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { procesar, saludo, yo, SUGERENCIAS } from './motor.js'
 import { iaDisponible, alCambiarIA } from './ia.js'
+import { estadoCuota, consumirPregunta } from './cuota.js'
+import { crearSolicitud } from './datos.js'
 import { IconoClip, IconoArchivo, IconoChispa, IconoCerrar, IconoEnviar } from '../components/Cristal.jsx'
 import './asistente.css'
 
@@ -13,6 +15,7 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
   const [pensando, setPensando] = useState(false)
   const [usadas, setUsadas] = useState(() => new Set())
   const [ia, setIa] = useState(iaDisponible())
+  const [cuota, setCuota] = useState(null)
   const estado = useRef({})
   const lista = useRef(null)
   const entrada = useRef(null)
@@ -24,6 +27,7 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
   const yaInicial = useRef(false)
 
   useEffect(() => alCambiarIA(setIa), [])
+  useEffect(() => { estadoCuota(rol, ctxRef.current).then(setCuota).catch(() => {}) }, [rol])
   useEffect(() => { lista.current?.scrollTo({ top: lista.current.scrollHeight, behavior: 'smooth' }) }, [mensajes, pensando])
   useEffect(() => { if (enfocar) entrada.current?.focus() }, [enfocar])
   useEffect(() => {
@@ -41,6 +45,9 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
     setTexto('')
     setPensando(true)
     try {
+      const c = await consumirPregunta(rol, ctxRef.current).catch(() => null)
+      if (c) setCuota(c)
+      if (c && c.permitido === false) { setMensajes(m => [...m, mensajeLimite(rol, c, ctxRef.current)]); return }
       const resp = await procesar({ texto: limpio, archivo, rol, ctx: ctxRef.current, estado: estado.current, historial })
       setMensajes(m => [...m, ...resp])
     } finally {
@@ -81,7 +88,9 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
           <div style={{ minWidth: 0 }}>
             <h2 className="cr-titulo" style={{ fontSize: variante === 'pagina' ? 26 : 18, margin: 0 }}>{titulo}</h2>
             <p className="cr-suave" style={{ fontSize: 13, margin: '2px 0 0' }}>
-              {ia === true ? 'IA conectada' : ia === false ? 'Modo de prueba' : 'Pídele lo que harías a mano'} · confirmas antes de guardar
+              {cuota && !cuota.ilimitado && cuota.restantes !== undefined && cuota.restantes !== null
+                ? <span className="asis-cuota">{cuota.restantes === 0 ? 'Sin preguntas de prueba' : `${cuota.restantes} ${cuota.restantes === 1 ? 'pregunta' : 'preguntas'} de prueba`}</span>
+                : <>{ia === true ? 'IA conectada' : ia === false ? 'Modo de prueba' : 'Pídele lo que harías a mano'} · confirmas antes de guardar</>}
             </p>
           </div>
         </div>
@@ -116,6 +125,29 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
       </form>
     </section>
   )
+}
+
+// Mensaje cuando se acaban las preguntas de prueba, con la salida que corresponde a cada tipo de usuario
+let idLimite = 900000
+function mensajeLimite(rol, c, ctx) {
+  const id = ++idLimite
+  if (rol === 'estudiante') return {
+    id, de: 'bot',
+    texto: `Usaste tus ${c.limite} preguntas de prueba del Asistente HCD. Con la membresía lo usas sin límite: te recuerda tus exámenes, descarga tus constancias y resuelve tus dudas, además de otros beneficios.`,
+    acciones: [{ etiqueta: 'Conocer la membresía', repetible: true, ejecutar: async () => { ctx?.irA?.('recompensas'); return [] } }],
+  }
+  if (rol === 'empresa') return {
+    id, de: 'bot',
+    texto: c.mensaje || 'Ya usaste tus preguntas de prueba del Asistente HCD. Actívalo para tu empresa y úsalo sin límite.',
+    acciones: [{
+      etiqueta: 'Solicitar activación', ejecutar: async () => {
+        const e = ctx?.empresa || {}
+        const s = await crearSolicitud({ origen_rol: 'empresa', empresa_id: e.id || null, empresa_nombre: e.nombre || null, contacto_nombre: e.contacto_nombre || null, contacto_correo: e.contacto_email || null, contacto_whatsapp: e.contacto_whatsapp || null, curso_nombre: 'Activación del Asistente HCD (uso ilimitado)', notas: 'La empresa terminó sus preguntas de prueba y pidió activar el asistente.' })
+        return [{ id: ++idLimite, de: 'bot', texto: `Listo, enviamos tu solicitud${s?.folio ? ` (${s.folio})` : ''}. Un asesor te contactará con el costo y la activación.` }]
+      },
+    }],
+  }
+  return { id, de: 'bot', texto: `Llegaste al límite de ${c.limite} preguntas de prueba del Asistente HCD. Pide al administrador principal que te amplíe el acceso en Configuración → Asistente HCD.` }
 }
 
 function Mensaje({ m, usadas, onAccion, onSugerencia, ocupado }) {

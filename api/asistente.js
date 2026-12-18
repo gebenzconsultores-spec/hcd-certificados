@@ -135,6 +135,10 @@ export default async function handler(req, res) {
     : []
   if (!texto) return res.status(400).json({ error: 'Mensaje vacío' })
 
+  // Límite de preguntas: el portal ya contó la pregunta; aquí solo se confirma antes de gastar en la IA.
+  const permitido = await revisarLimite({ rol, sujeto: cuerpo.sujeto, auth: req.headers.authorization })
+  if (!permitido) return res.status(200).json({ bloqueado: true })
+
   try {
     const resultado = process.env.ANTHROPIC_API_KEY ? await conClaude({ texto, rol, historial }) : await conGateway({ texto, rol, historial })
     if (resultado.intencion && !herramientasPara(rol).some(h => h.nombre === resultado.intencion)) return res.status(200).json({})
@@ -143,6 +147,23 @@ export default async function handler(req, res) {
     console.error('asistente', e.message)
     return res.status(200).json({}) // el portal cae a sus reglas
   }
+}
+
+async function revisarLimite({ rol, sujeto, auth }) {
+  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL
+  const anon = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
+  if (!url || !anon) return true
+  try {
+    const r = await fetch(`${url}/rest/v1/rpc/asistente_estado`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', apikey: anon, authorization: /^Bearer /i.test(auth || '') ? auth : `Bearer ${anon}` },
+      body: JSON.stringify({ p_rol: rol, p_sujeto: sujeto ? String(sujeto).slice(0, 80) : null }),
+    })
+    if (r.status === 404) return true // límites aún no activados en la base de datos
+    if (!r.ok) return false
+    const e = await r.json()
+    return !!(e?.ilimitado || (Number(e?.usadas) <= Number(e?.limite) && Number(e?.usadas) > 0))
+  } catch (_) { return false }
 }
 
 function safeJSON(s) { try { return JSON.parse(s) } catch (_) { return {} } }

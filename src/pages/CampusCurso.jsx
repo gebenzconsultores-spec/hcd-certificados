@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { PantallaCristal, IconoCerrar } from '../components/Cristal.jsx'
 import { ModalInscripcion } from '../components/Inscripcion.jsx'
-import { cursoCampus, dinero, sesionEstudiante, misInscripciones, TIPO_LECCION, ESTADO_INSCRIPCION } from '../lib/campus'
+import { cursoCampus, dinero, sesionEstudiante, misInscripciones, TIPO_LECCION, ESTADO_INSCRIPCION, guardarRef } from '../lib/campus'
 import { duracionTexto, fuenteVideo } from '../lib/autogestivos'
+import Presentacion from '../components/campus/Presentacion.jsx'
 import './campus.css'
 
 // Ficha pública del curso: temario, clases de muestra y compra.
@@ -16,6 +17,7 @@ export default function CampusCurso() {
   const [miInscripcion, setMiInscripcion] = useState(null)
   const sesion = sesionEstudiante()
 
+  useEffect(() => { guardarRef() }, [])
   useEffect(() => {
     cursoCampus(slug).then(c => {
       setCurso(c)
@@ -165,9 +167,10 @@ function ModalMuestra({ leccion, onCerrar }) {
         <button type="button" className="ins-cerrar" onClick={onCerrar} aria-label="Cerrar"><IconoCerrar /></button>
         <div className="cr-suave" style={{ fontSize: 13 }}>Clase de muestra</div>
         <h2 className="cr-titulo" style={{ fontSize: 22, margin: '2px 50px 14px 0' }}>{leccion.titulo}</h2>
+        {leccion.tipo === 'presentacion' && leccion.diapositivas?.length ? <Presentacion diapositivas={leccion.diapositivas} audioLeccion={leccion.audio_url} titulo={leccion.titulo} /> : null}
         {f?.tipo === 'iframe' && <div className="ficha-video"><iframe src={f.src} title={leccion.titulo} allow="encrypted-media; fullscreen; picture-in-picture" allowFullScreen /></div>}
         {f?.tipo === 'archivo' && <div className="ficha-video"><video src={f.src} controls preload="metadata" /></div>}
-        {!f && <div className="ficha-video ficha-video-vacio">El video de esta clase estará disponible muy pronto.</div>}
+        {!f && leccion.tipo !== 'presentacion' && <div className="ficha-video ficha-video-vacio">El video de esta clase estará disponible muy pronto.</div>}
         {leccion.contenido && <p className="ficha-texto" style={{ marginTop: 14 }}>{leccion.contenido}</p>}
       </div>
     </div>

@@ -60,7 +60,7 @@
 .adm-enlace { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; background: #fff; border: 1px solid var(--cr-input-borde); color: var(--cr-ink); font-size: 13px; font-weight: 600; text-decoration: none; transition: border-color .18s var(--sal); }
 .adm-enlace:hover { border-color: var(--cr-guinda); }
 .adm-contenido { flex: 1; padding: clamp(18px, 3vw, 32px) clamp(16px, 3vw, 36px) 48px; max-width: 1480px; width: 100%; }
-.adm-entra { animation: adm-entra .3s var(--sal) both; }
+.adm-entra { animation: adm-entra .3s var(--sal) backwards; } /* backwards: al terminar no deja transform activo (si no, los modales fijos quedan atrapados) */
 .adm-seccion-cargando { color: var(--cr-suave); font-size: 14px; padding: 30px 0; }
 
 /* ── Cajón móvil ── */

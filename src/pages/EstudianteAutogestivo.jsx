@@ -3,6 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { fuenteVideo, marcarLeccion, duracionTexto } from '../lib/autogestivos'
 import { misInscripciones, ESTADO_INSCRIPCION, TIPO_LECCION } from '../lib/campus'
+import Presentacion from '../components/campus/Presentacion.jsx'
+import Juego from '../components/campus/Juego.jsx'
+import { resumenRuleta, diasRestantes } from '../lib/ruleta'
 import './estudiante.css'
 
 // Aula del curso autogestivo: temario a la izquierda, lección a la derecha.
@@ -16,6 +19,8 @@ export default function EstudianteAutogestivo() {
   const [actualId, setActualId] = useState(null)
   const [bloqueo, setBloqueo] = useState(null)
   const [guardando, setGuardando] = useState(false)
+  const [pagadoAt, setPagadoAt] = useState(null)
+  const [aviso, setAviso] = useState('')
 
   useEffect(() => {
     let est = null
@@ -45,6 +50,7 @@ export default function EstudianteAutogestivo() {
         return
       }
       setCurso(c.data)
+      setPagadoAt(mia?.estado === 'pagado' ? (mia.pagado_at || mia.created_at) : null)
       const lista = l.data || []
       setLecciones(lista)
       const mapa = {}
@@ -71,12 +77,19 @@ export default function EstudianteAutogestivo() {
   const listoParaExamen = requeridas.length > 0 && hechas >= requeridas.length
   const idx = lecciones.findIndex(l => l.id === actualId)
   const actual = lecciones[idx]
+  const plazo = diasRestantes(pagadoAt, curso?.dias_para_terminar)
 
   async function completar(l, valor, respuesta) {
     if (!estudiante || guardando) return
     setGuardando(true)
     try {
+      const antes = valor && !progreso[l.id] ? await resumenRuleta(estudiante.id) : null
       await marcarLeccion(estudiante.id, id, l.id, valor, respuesta)
+      if (antes) {
+        const despues = await resumenRuleta(estudiante.id)
+        const ganadas = (despues?.saldo || 0) - (antes?.saldo || 0)
+        if (ganadas > 0) { setAviso(`+${ganadas} ${ganadas === 1 ? 'ficha' : 'fichas'} para la ruleta de premios · llevas ${despues.saldo}`); setTimeout(() => setAviso(''), 5000) }
+      }
       setProgreso(p => { const n = { ...p }; if (valor) n[l.id] = { respuesta: respuesta ?? p[l.id]?.respuesta } ; else delete n[l.id]; return n })
       if (valor && l.tipo !== 'caso' && idx < lecciones.length - 1) setActualId(lecciones[idx + 1].id)
     } catch (e) { alert('No se pudo guardar tu avance: ' + (e.message || '')) }
@@ -102,6 +115,7 @@ export default function EstudianteAutogestivo() {
       <header className="cr-header">
         <div className="est-contenedor" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 64, flexWrap: 'wrap' }}>
           <a href="/estudiante/dashboard" className="cr-btn-sec">← Mi portal</a>
+          {plazo !== null && pct < 100 && <span className={`est-plazo${plazo <= 5 ? ' est-plazo-urge' : ''}`}>{plazo > 0 ? `Te quedan ${plazo} ${plazo === 1 ? 'día' : 'días'} para ganar fichas` : 'Plazo de fichas vencido'}</span>}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flex: '1 1 260px' }}>
             <div className="est-progreso-mini" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label="Avance del curso"><span style={{ width: `${pct}%` }} /></div>
             <span style={{ fontSize: 14, fontWeight: 700, whiteSpace: 'nowrap' }}>{pct}%</span>
@@ -134,6 +148,7 @@ export default function EstudianteAutogestivo() {
         </aside>
 
         <main className="est-leccion-vista" aria-live="polite">
+          {aviso && <div className="est-ficha" role="status">{aviso}</div>}
           {!actual ? <div className="cr-vidrio-fuerte" style={{ padding: 28, borderRadius: 28 }}>Este curso todavía no tiene lecciones.</div> : (
             <article key={actual.id} className="est-entra">
               <div className="cr-suave" style={{ fontSize: 13, marginBottom: 4 }}>{actual.modulo || 'Lección'} · {TIPO_LECCION[actual.tipo] || actual.tipo}</div>
@@ -171,6 +186,22 @@ function Contenido({ l, curso, progreso, listoParaExamen, faltan, guardando, onC
   const video = l.video_url ? <Video url={l.video_url} titulo={l.titulo} /> : (l.tipo === 'video' ? <div className="est-video est-video-vacio">El video de esta lección estará disponible muy pronto.</div> : null)
   const material = l.archivo_url ? <a className="cr-btn-sec" href={l.archivo_url} target="_blank" rel="noopener noreferrer" style={{ marginTop: 14 }}>{l.tipo === 'archivo' ? 'Descargar manual' : /\.xlsx?$/i.test(l.archivo_url) ? 'Descargar formato (Excel)' : 'Descargar material'}</a>
     : l.tipo === 'archivo' ? <p className="cr-suave" style={{ marginTop: 14 }}>El archivo estará disponible muy pronto.</p> : null
+
+  const juego = l.juego?.tipo ? <Juego juego={l.juego} /> : null
+
+  if (l.tipo === 'presentacion') return (
+    <>
+      <Presentacion diapositivas={l.diapositivas || []} audioLeccion={l.audio_url} titulo={l.titulo} />
+      {l.contenido && <div className="est-contenido cr-vidrio-fuerte"><TextoConLigas texto={l.contenido} /></div>}
+      {video}
+      {material}
+      {juego}
+    </>
+  )
+
+  if (l.tipo === 'caso' && Array.isArray(l.opciones) && l.opciones.length) return (
+    <CasoDecision l={l} progreso={progreso} guardando={guardando} onCompletar={onCompletar} video={video} material={material} />
+  )
 
   if (l.tipo === 'caso') {
     const enviado = !!progreso
@@ -213,6 +244,44 @@ function Contenido({ l, curso, progreso, listoParaExamen, faltan, guardando, onC
       {video}
       {l.contenido && <div className="est-contenido cr-vidrio-fuerte"><TextoConLigas texto={l.contenido} /></div>}
       {material}
+      {juego}
+    </>
+  )
+}
+
+// Caso con opciones de decisión: el alumno elige, ve la retroalimentación y después la resolución completa.
+function CasoDecision({ l, progreso, guardando, onCompletar, video, material }) {
+  const previa = (() => { try { return JSON.parse(progreso?.respuesta || 'null') } catch (_) { return null } })()
+  const [elegida, setElegida] = useState(previa?.opcion ?? null)
+  const [porque, setPorque] = useState(previa?.porque || '')
+  const enviado = !!progreso
+  const op = elegida !== null ? l.opciones[elegida] : null
+  return (
+    <>
+      {video}
+      <div className="est-contenido cr-vidrio-fuerte"><strong>Planteamiento</strong><br /><TextoConLigas texto={l.contenido} /></div>
+      {material}
+      <div className="est-contenido cr-vidrio-fuerte" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <strong>¿Qué decisión tomas?</strong>
+        <div className="cs-opciones" role="radiogroup" aria-label="Opciones de decisión">
+          {l.opciones.map((o, i) => {
+            const estado = !enviado ? '' : o.correcta ? 'jg-bien' : i === elegida ? 'jg-mal' : 'jg-apagada'
+            return (
+              <button key={i} type="button" role="radio" aria-checked={elegida === i} className={`jg-opcion ${estado}`} disabled={enviado}
+                style={elegida === i && !enviado ? { borderColor: '#8B1A1A', background: '#f6eef0' } : undefined} onClick={() => setElegida(i)}>
+                <span>{String.fromCharCode(65 + i)}</span>{o.texto}
+              </button>
+            )
+          })}
+        </div>
+        {!enviado && <>
+          <label htmlFor="cs-porque" className="cr-suave" style={{ fontSize: 14 }}>¿Por qué? (opcional)</label>
+          <textarea id="cs-porque" className="cr-campo" rows={3} style={{ padding: 12 }} value={porque} onChange={e => setPorque(e.target.value)} />
+          <button type="button" className="cr-btn" style={{ alignSelf: 'flex-start' }} disabled={elegida === null || guardando} onClick={() => onCompletar(JSON.stringify({ opcion: elegida, porque: porque.trim(), correcta: !!op?.correcta }))}>Confirmar mi decisión</button>
+        </>}
+        {enviado && op && <div className="cs-retro" style={{ background: op.correcta ? '#e5f5ef' : '#fbe8e6' }}><strong>{op.correcta ? 'Buena decisión.' : 'Esta no era la mejor opción.'}</strong> {op.retro}</div>}
+      </div>
+      {enviado && l.resolucion && <div className="est-contenido est-resolucion"><strong>Resolución del caso</strong><br /><TextoConLigas texto={l.resolucion} /></div>}
     </>
   )
 }
