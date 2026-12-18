@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
+import { terminoAutogestivo } from '../lib/autogestivos'
 import { supabase, getExamenPorCurso, guardarResultadoExamen, crearParticipante, crearCertificado, siguienteConsecutivo } from '../lib/supabase'
 import ModalCompartirLogro from './CompartirLogro.jsx'
 
@@ -16,6 +17,7 @@ const mmss = s => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(
 
 export default function ExamenPublico() {
   const { cursoId } = useParams()
+  const [esCampus, setEsCampus] = useState(false) // examen final de un curso del Campus
   // cargando | bloqueado | datos | instrucciones | examen | interrumpido | resultado
   const [fase, setFase] = useState('cargando')
   const [curso, setCurso] = useState(null)
@@ -61,8 +63,19 @@ export default function ExamenPublico() {
         const { data: alu } = await supabase.from('participantes').select('*').eq('id', sesion.id).maybeSingle()
         const registro = alu || sesion
 
+        // Examen final de un curso autogestivo: si terminó todas sus lecciones, no requiere asignación ni fecha
+        let porAutogestivo = false
+        try {
+          const agId = new URLSearchParams(window.location.search).get('autogestivo')
+          if (agId) {
+            const { data: ag } = await supabase.from('autogestivos').select('curso_id').eq('id', agId).maybeSingle()
+            if (ag && ag.curso_id === cursoId) porAutogestivo = await terminoAutogestivo(registro.id, agId)
+          }
+        } catch (_) {}
+
+        if (porAutogestivo) setEsCampus(true)
         // Validar acceso al examen (examen_sin_fecha salta todo)
-        const tienePermisoLibre = registro.examen_sin_fecha === true
+        const tienePermisoLibre = registro.examen_sin_fecha === true || porAutogestivo
 
         if (!tienePermisoLibre && registro.acceso_examen === false) {
           setMensajeBloqueo('Tu empresa o el administrador aún no te ha habilitado el acceso a este examen. Solicita que te asignen al curso.')
@@ -149,7 +162,7 @@ export default function ExamenPublico() {
         }
         // Solo aplicamos el candado si tenemos una fecha confiable Y el alumno
         // NO tiene permiso especial del admin (examen_sin_fecha).
-        if (fechaInicio && registro.examen_sin_fecha !== true) {
+        if (fechaInicio && !tienePermisoLibre) {
           const dias = Number(data?.dias) || 1
           const addDays = (ymd, n) => {
             const d = new Date(ymd + 'T00:00:00'); d.setDate(d.getDate() + n)
@@ -315,6 +328,7 @@ export default function ExamenPublico() {
           numEvento = cc?.numero_curso
           fechaCurso = cc?.fecha_inicio || null
         } catch (_) {}
+        if (esCampus) { numEvento = null; fechaCurso = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' }) }
         const numCurso = numEvento || curso.numero_curso || consec
         const id_unico = `HCD-${numCurso}-${String(consec).padStart(4, '0')}`
         certData = await crearCertificado({
@@ -324,7 +338,7 @@ export default function ExamenPublico() {
           empresa_id: empresaIdCert,
           nombre_participante: participante.nombre,
           nombre_curso: curso.nombre,
-          lugar: curso.lugar_online || 'Online',
+          lugar: esCampus ? 'Campus en línea HCD' : (curso.lugar_online || 'Online'),
           duracion: curso.duracion,
           modalidad: 'online',
           instructor_nombre: 'Néstor Daniel Reyes Díaz',

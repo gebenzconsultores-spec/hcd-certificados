@@ -47,7 +47,7 @@ export default function Cursos() {
   const [importando, setImportando] = useState(false)
   const [loading, setLoading] = useState(true)
   const [familiaAbierta, setFamiliaAbierta] = useState(null)
-  const [vista, setVista] = useState('cursos') // 'cursos' o 'microcredenciales'
+  const vista = 'cursos' // las microcredenciales se retiraron: los cursos en línea viven en el Campus
   const [microcursos, setMicrocursos] = useState([])
 
   const [modal, setModal] = useState(false)
@@ -403,12 +403,6 @@ export default function Cursos() {
             <button onClick={() => setModal(true)} style={btnPrimary}>+ Agregar curso</button>
           </div>
         )}
-      </div>
-
-      {/* Sub-pestañas: Cursos / Microcredenciales */}
-      <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
-        <button onClick={() => setVista('cursos')} style={{ background: vista === 'cursos' ? '#8B1A1A' : '#f1f5f9', color: vista === 'cursos' ? '#fff' : '#475569', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>📚 Cursos</button>
-        <button onClick={() => setVista('microcredenciales')} style={{ background: vista === 'microcredenciales' ? '#8B1A1A' : '#f1f5f9', color: vista === 'microcredenciales' ? '#fff' : '#475569', border: 'none', borderRadius: 8, padding: '8px 18px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>⚡ Microcredenciales</button>
       </div>
 
       {vista === 'cursos' ? (

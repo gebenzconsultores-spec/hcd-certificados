@@ -157,7 +157,7 @@ export default function CotizadorEspecial() {
     } else {
       condicionesHtml = '<div class="condiciones"><h3 style="margin-bottom:8px;color:#1e293b">Condiciones</h3>' +
         '• Cotización válida por 90 días naturales.<br/>' +
-        '• Precios en pesos mexicanos (MXN). ' + (d.aplica_iva ? 'IVA del 16% incluido.' : 'Precio sin IVA.') + '<br/>' +
+        '• Precios en pesos mexicanos (MXN). ' + (d.aplica_iva ? 'IVA del 16% incluido.' : 'Precios sin IVA.') + '<br/>' +
         '• Incluye constancias con folio único verificable.<br/>' +
         lineaPago +
         (d.modalidad === 'online'
@@ -207,6 +207,25 @@ export default function CotizadorEspecial() {
 
   // Init folio on first load
   useEffect(function() { if (!loading && !folio) setFolio(nuevoFolio()) }, [loading])
+
+  // Datos que llegan desde "Solicitudes del asistente" → precargar el formulario
+  useEffect(function() {
+    if (loading) return
+    var crudo = null
+    try { crudo = sessionStorage.getItem('hcd_prefill_cotizacion'); sessionStorage.removeItem('hcd_prefill_cotizacion') } catch (_) {}
+    if (!crudo) return
+    try {
+      var d = JSON.parse(crudo)
+      setEditandoId(null); setTipo('curso')
+      setEmpresa(d.empresa || ''); setContacto(d.contacto || ''); setCorreo(d.correo || ''); setTelefono(d.telefono || '')
+      setCurso(d.curso || ''); setParticipantes(Number(d.participantes) || 1)
+      setModalidad(['online', 'presencial', 'hibrido'].indexOf(d.modalidad) >= 0 ? d.modalidad : 'online')
+      var c = cursos.find(function(x) { return (x.nombre || '').toLowerCase() === (d.curso || '').toLowerCase() })
+      setDuracion(c ? duracionLegible(c.duracion) : '')
+      setNotas(d.notas || '')
+      window.scrollTo(0, 0)
+    } catch (_) {}
+  }, [loading])
 
   if (loading) return <div style={{ color: '#64748b', padding: 40, textAlign: 'center' }}>Cargando...</div>
 
@@ -280,7 +299,16 @@ export default function CotizadorEspecial() {
         )}
 
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 14, alignItems: 'center' }}>
-          <label style={{ fontSize: 13, color: '#475569', cursor: 'pointer' }}><input type="checkbox" checked={aplicaIva} onChange={function(e){setAplicaIva(e.target.checked)}} /> Aplica IVA (16%)</label>
+          <div>
+            <span style={LBL} id="iva-etiqueta">IVA (16%)</span>
+            <div role="radiogroup" aria-labelledby="iva-etiqueta" style={{ display: 'inline-flex', padding: 4, borderRadius: 12, background: '#f4eaec', gap: 4 }}>
+              {[[true, 'Con IVA'], [false, 'Sin IVA']].map(function(op) {
+                var activo = aplicaIva === op[0]
+                return <button key={op[1]} type="button" role="radio" aria-checked={activo} onClick={function(){ setAplicaIva(op[0]) }}
+                  style={{ minHeight: 40, padding: '0 18px', borderRadius: 9, border: 'none', cursor: 'pointer', fontSize: 13, fontWeight: 700, background: activo ? '#8B1A1A' : 'transparent', color: activo ? '#fff' : '#5e4c52', transition: 'background-color .18s cubic-bezier(.22,1,.36,1)' }}>{op[1]}</button>
+              })}
+            </div>
+          </div>
           <div><label style={LBL}>Viáticos</label><input type="number" min="0" step="100" value={viaticos} onChange={function(e){setViaticos(e.target.value)}} style={Object.assign({}, INP, { width: 140 })} /></div>
         </div>
         <div style={{ marginBottom: 14 }}>

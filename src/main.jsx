@@ -1,6 +1,8 @@
 import React, { Suspense, lazy } from 'react'
 import ReactDOM from 'react-dom/client'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import './styles/cristal.css'
+import './styles/legado.css'
 import { AuthProvider } from './hooks/useAuth.jsx'
 
 // Carga diferida por página: cada pantalla se descarga solo cuando se visita,
@@ -26,8 +28,11 @@ const Bienvenida = cargar(() => import('./pages/Bienvenida.jsx'))
 const Login = cargar(() => import('./pages/Login.jsx'))
 const RestablecerPassword = cargar(() => import('./pages/RestablecerPassword.jsx'))
 const Verificar = cargar(() => import('./pages/Verificar.jsx'))
+const Campus = cargar(() => import('./pages/Campus.jsx'))
+const CampusCurso = cargar(() => import('./pages/CampusCurso.jsx'))
+const EstudianteAutogestivo = cargar(() => import('./pages/EstudianteAutogestivo.jsx'))
+const AdminAutogestivos = cargar(() => import('./pages/AdminAutogestivos.jsx'))
 const ExamenPublico = cargar(() => import('./pages/ExamenPublico.jsx'))
-const CotizadorPublico = cargar(() => import('./pages/CotizadorPublico.jsx'))
 // Accesos empresa y estudiante
 const EmpresaAcceso = cargar(() => import('./pages/EmpresaAcceso.jsx'))
 const EstudianteAcceso = cargar(() => import('./pages/EstudianteAcceso.jsx'))
@@ -45,7 +50,6 @@ const Auditoria = cargar(() => import('./pages/Auditoria.jsx'))
 const AdminCotizaciones = cargar(() => import('./pages/AdminCotizaciones.jsx'))
 const RentaPlataforma = cargar(() => import('./pages/RentaPlataforma.jsx'))
 const AdminVentas = cargar(() => import('./pages/AdminVentas.jsx'))
-const AdminMicrocursos = cargar(() => import('./pages/AdminMicrocursos.jsx'))
 const AdminEquipo = cargar(() => import('./pages/AdminEquipo.jsx'))
 const AdminPrecios = cargar(() => import('./pages/AdminPrecios.jsx'))
 const AdminCompras = cargar(() => import('./pages/AdminCompras.jsx'))
@@ -58,6 +62,15 @@ const AdminComisiones = cargar(() => import('./pages/AdminComisiones.jsx'))
 const AdminEvaluaciones = cargar(() => import('./pages/AdminEvaluaciones.jsx'))
 const AdminSeguimiento = cargar(() => import('./pages/AdminSeguimiento.jsx'))
 const AdminRecompensas = cargar(() => import('./pages/AdminRecompensas.jsx'))
+const AdminSolicitudesAsistente = cargar(() => import('./pages/AdminSolicitudesAsistente.jsx'))
+const AdminAsistente = cargar(() => import('./pages/AdminAsistente.jsx'))
+
+// El cotizador público se retiró: las cotizaciones ahora se piden al Asistente HCD.
+// Los links viejos (/cotizar?ref=...) llevan al inicio conservando el código de referido.
+function RedirigirCotizar() {
+  const { search } = useLocation()
+  return <Navigate to={'/' + search} replace />
+}
 
 const Cargando = () => (
   <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#64748b', fontSize: 13 }}>Cargando...</div>
@@ -73,7 +86,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           <Route path="/" element={<Bienvenida />} />
           <Route path="/verificar/:idUnico" element={<Verificar />} />
           <Route path="/examen/:cursoId" element={<ExamenPublico />} />
-          <Route path="/cotizar" element={<CotizadorPublico />} />
+          <Route path="/cotizar" element={<RedirigirCotizar />} />
+          <Route path="/campus" element={<Campus />} />
+          <Route path="/campus/:slug" element={<CampusCurso />} />
           <Route path="/login" element={<Login />} />
           <Route path="/restablecer" element={<RestablecerPassword />} />
           {/* ── ACCESO EMPRESA ── */}
@@ -82,6 +97,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
           {/* ── ACCESO ESTUDIANTE ── */}
           <Route path="/estudiante/acceso" element={<EstudianteAcceso />} />
           <Route path="/estudiante/dashboard" element={<EstudianteDashboard />} />
+          <Route path="/estudiante/curso/:id" element={<EstudianteAutogestivo />} />
           {/* ── ADMIN ── */}
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<Dashboard />} />
@@ -90,7 +106,6 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <Route path="participantes" element={<Participantes />} />
             <Route path="certificados" element={<Certificados />} />
             <Route path="auditoria" element={<Auditoria />} />
-            <Route path="microcursos" element={<AdminMicrocursos />} />
             <Route path="proximos" element={<AdminProximosCursos />} />
             <Route path="confirmados" element={<AdminCursosConfirmados />} />
             <Route path="empresas" element={<Empresas />} />
@@ -106,6 +121,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <Route path="compras" element={<AdminCompras />} />
             <Route path="seguimiento" element={<AdminSeguimiento />} />
             <Route path="recompensas" element={<AdminRecompensas />} />
+            <Route path="solicitudes" element={<AdminSolicitudesAsistente />} />
+            <Route path="asistente" element={<AdminAsistente />} />
+            <Route path="autogestivos" element={<AdminAutogestivos />} />
             <Route path="equipo" element={<AdminEquipo />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />

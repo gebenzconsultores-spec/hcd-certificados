@@ -1,0 +1,5 @@
+FASE 2 · Dashboard real, Campus, cursos en video, cintas e IVA
+
+1) Supabase → SQL Editor → New query → pega TODO sql_campus_autogestivos_cintas.sql → Run.
+2) GitHub → rama "rediseño" → Add file → Upload files → arrastra el CONTENIDO de esta carpeta
+   (src y el .sql) → Commit changes. Vercel genera la vista previa.

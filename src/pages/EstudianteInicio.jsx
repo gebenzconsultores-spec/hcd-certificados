@@ -190,7 +190,7 @@ function Impulso({ conMembresia, cursos, inscripciones, onVerMembresia }) {
           <span className="imp-etiqueta">Membresía HCD</span>
           <h2 className="imp-titulo">Hazte miembro y aprende con tu propio asistente</h2>
           <ul className="imp-lista">
-            <li>Asistente HCD con IA: te recuerda exámenes, descarga tus constancias y resuelve tus dudas</li>
+            <li>Asistente HCD con IA sin límite: te recuerda exámenes, descarga tus constancias y resuelve tus dudas</li>
             <li>Descarga ilimitada de tus constancias en PDF</li>
             <li>Tokens de regalo cada mes para canjear</li>
           </ul>

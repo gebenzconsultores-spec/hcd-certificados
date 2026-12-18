@@ -5,6 +5,8 @@ import { LinkTerminos } from './TerminosPrivacidad.jsx'
 import EvaluacionCursoForm from './EvaluacionCursoForm.jsx'
 import ModalCompartirLogro from './CompartirLogro.jsx'
 import { generarYAbrirCertificado } from '../lib/certificado'
+import { LanzadorAsistente } from '../asistente/Asistente.jsx'
+import PanelInicioEstudiante from './EstudianteInicio.jsx'
 import { asegurarCodigoReferido, linkReferido, canjearItem, CATEGORIAS_CANJE, ESTADOS_CANJE, ESTADOS_MEMBRESIA } from '../lib/tokens'
 
 const WA_SOPORTE = '522223549353'
@@ -34,7 +36,8 @@ export default function EstudianteDashboard() {
   const [cursosDisponibles, setCursosDisponibles] = useState([])
   const [asignaciones, setAsignaciones] = useState([])
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState('asignados')
+  const [tab, setTab] = useState('certificados')
+  const [verBeneficios, setVerBeneficios] = useState(false)
   const [modalDatos, setModalDatos] = useState(false)
   const [compartirCert, setCompartirCert] = useState(null)
   const [membresia, setMembresia] = useState(null) // membresía ACTIVA (Lite/Pro/Master) o null
@@ -143,19 +146,32 @@ export default function EstudianteDashboard() {
 
   if (!estudiante) return null
 
+  // El asistente respeta las mismas reglas de descarga que la pestaña de certificados
+  const ctxAsistente = {
+    estudiante,
+    irA: t => { if (t === 'recompensas') { setVerBeneficios(true); return } setTab(t); window.scrollTo({ top: 0, behavior: 'smooth' }) },
+    descargarConstancia: async cert => {
+      if (conMembresia) { await intentarDescargar(cert); return null }
+      if (esDeEmpresa) return 'Tu constancia la descarga el área de Recursos Humanos de tu empresa. Pídesela a ellos o consúltala con el QR.'
+      if ((cert.descargas_count || 0) >= 1) return 'Ya usaste tu descarga gratuita de esta constancia. Con cualquier membresía puedes descargarlas sin límite (pestaña Recompensas y Membresía).'
+      await intentarDescargar(cert)
+      return null
+    },
+  }
+
   return (
-    <div style={{ minHeight: '100vh', background: '#f8f9fb' }}>
+    <div className="cr-fondo cr-claro">
       <a href="https://wa.me/522223549353?text=Hola,%20necesito%20soporte%20con%20la%20plataforma%20de%20Hablando%20con%20Datos" target="_blank" rel="noopener noreferrer" title="Soporte por WhatsApp"
         style={{ position: 'fixed', bottom: 24, right: 24, zIndex: 900, background: '#25D366', color: '#fff', borderRadius: 999, padding: '11px 18px', display: 'flex', alignItems: 'center', gap: 8, textDecoration: 'none', fontWeight: 700, fontSize: 14, boxShadow: '0 6px 20px rgba(37,211,102,.45)' }}>
         <svg width="20" height="20" viewBox="0 0 32 32" fill="#fff"><path d="M16 .396C7.164.396 0 7.56 0 16.396c0 2.885.755 5.598 2.078 7.946L.06 32l7.86-2.06A15.9 15.9 0 0016 32.396c8.836 0 16-7.164 16-16S24.836.396 16 .396zm0 29.2a13.2 13.2 0 01-6.72-1.84l-.48-.286-4.664 1.223 1.244-4.544-.313-.468A13.15 13.15 0 012.8 16.396C2.8 9.11 8.714 3.196 16 3.196S29.2 9.11 29.2 16.396 23.286 29.596 16 29.596zm7.24-9.87c-.397-.198-2.35-1.16-2.714-1.292-.364-.132-.63-.198-.895.199-.264.396-1.026 1.292-1.258 1.556-.232.264-.463.297-.86.099-.397-.198-1.676-.617-3.193-1.97-1.18-1.052-1.977-2.352-2.21-2.749-.231-.396-.025-.61.174-.807.179-.178.397-.463.596-.694.199-.232.264-.397.397-.661.132-.264.066-.496-.033-.694-.099-.198-.895-2.157-1.226-2.952-.323-.775-.65-.67-.895-.683l-.762-.013c-.264 0-.694.099-1.058.496-.364.397-1.39 1.359-1.39 3.317s1.423 3.849 1.622 4.113c.198.264 2.801 4.278 6.786 5.999.949.409 1.689.653 2.266.836.952.302 1.818.26 2.503.158.763-.114 2.35-.961 2.682-1.889.33-.928.33-1.723.231-1.889-.099-.165-.363-.264-.76-.462z"/></svg>
         Soporte
       </a>
       {/* Header */}
-      <div style={{ background: '#fff', borderBottom: '1px solid #e2e8f0', padding: '0 clamp(14px,4vw,32px)' }}>
-        <div style={{ maxWidth: 1000, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', height: 60 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <div style={{ width: 8, height: 8, background: '#1d4ed8', borderRadius: '50%' }} />
-            <span style={{ color: '#1d4ed8', fontWeight: 800, fontSize: 15 }}>Hablando con Datos</span>
+      <div className="cr-header" style={{ padding: '0 clamp(14px,4vw,32px)' }}>
+        <div style={{ maxWidth: 1080, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 64, gap: 12, flexWrap: 'wrap', padding: '8px 0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <span className="cr-marca-icono" aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 10 }} />
+            <span style={{ color: 'var(--cr-ink)', fontFamily: 'var(--cr-titulo)', fontWeight: 800, fontSize: 15 }}>Hablando con Datos</span>
             <span style={{ color: '#d1d5db' }}>|</span>
             <span style={{ color: '#1e293b', fontWeight: 600, fontSize: 14 }}>{estudiante.nombre}</span>
             {estudiante.id_empleado && (
@@ -173,11 +189,18 @@ export default function EstudianteDashboard() {
         </div>
       </div>
 
-      <div style={{ maxWidth: 1000, margin: '0 auto', padding: 'clamp(16px,4vw,32px) clamp(14px,4vw,24px)' }}>
+      <div className="cr-legado" style={{ maxWidth: 1080, margin: '0 auto', padding: 'clamp(16px,4vw,32px) clamp(14px,4vw,24px)' }}>
         <div style={{ marginBottom: 24 }}>
-          <h1 style={{ fontSize: 22, fontWeight: 800, color: '#1e293b' }}>Mi panel de capacitación</h1>
-          <p style={{ color: '#64748b', fontSize: 13, marginTop: 4 }}>Tus exámenes, certificados y cursos disponibles</p>
+          <h1 className="cr-titulo" style={{ fontSize: 'clamp(28px,4vw,36px)' }}>Hola, {(estudiante.nombre || '').split(' ')[0]}</h1>
+          <p className="cr-suave" style={{ fontSize: 14, marginTop: 6 }}>Tus exámenes, constancias y cursos. Si necesitas algo, pregúntale al Asistente HCD.</p>
+          <div className="est-miembro">
+            <span className={`est-miembro-chip${conMembresia ? ' activa' : ''}`}>{conMembresia ? `Miembro ${membresia.plan_nombre || ''}`.trim() : 'Sin membresía'}</span>
+            <span className="est-miembro-chip">{estudiante.tokens_balance || 0} tokens</span>
+            <button type="button" className="est-miembro-btn" onClick={() => setVerBeneficios(true)}>{conMembresia ? 'Ver mis beneficios y recompensas' : 'Conoce todos los beneficios de ser miembro'}</button>
+          </div>
         </div>
+
+        {!loading && <PanelInicioEstudiante estudiante={estudiante} certificados={certificados} conMembresia={conMembresia} onVerMembresia={() => setVerBeneficios(true)} />}
 
         {/* Stats */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 14, marginBottom: 28 }}>
@@ -186,7 +209,7 @@ export default function EstudianteDashboard() {
             { label: 'Exámenes presentados', value: resultados.length, color: '#059669' },
             { label: 'Aprobados', value: resultados.filter(r => r.aprobado).length, color: '#8B1A1A' },
           ].map(s => (
-            <div key={s.label} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: '18px 22px' }}>
+            <div key={s.label} className="cr-vidrio-fuerte" style={{ borderRadius: 20, padding: '18px 22px' }}>
               <div style={{ fontSize: 28, fontWeight: 800, color: s.color }}>{loading ? '—' : s.value}</div>
               <div style={{ color: '#64748b', fontSize: 12, marginTop: 3 }}>{s.label}</div>
             </div>
@@ -197,72 +220,20 @@ export default function EstudianteDashboard() {
         <BannerConvocatoriaEstudiante />
 
         {/* Tabs */}
-        <div style={{ display: 'flex', gap: 4, borderBottom: '1px solid #e2e8f0', marginBottom: 20, overflowX: 'auto', WebkitOverflowScrolling: 'touch' }}>
+        <div className="cr-nav" role="tablist" aria-label="Secciones" style={{ marginBottom: 20 }}>
           {[
-            { id: 'asignados', label: '⚡ Microcredenciales' },
             { id: 'certificados', label: '📜 Mis certificados' },
             { id: 'examenes', label: '📊 Mis exámenes' },
             { id: 'cursos', label: '🎓 Mis cursos' },
             { id: 'vacantes', label: '👔 Vacantes' },
             ...(!esDeEmpresa ? [{ id: 'desbloquear', label: '🔑 Activar curso pagado' }] : []),
             ...(!esDeEmpresa ? [{ id: 'cotizaciones', label: '💼 Mis cotizaciones' }] : []),
-            { id: 'recompensas', label: '🎁 Recompensas y Membresía' },
           ].map(t => (
-            <button key={t.id} onClick={() => setTab(t.id)}
-              style={{ background: 'none', border: 'none', borderBottom: `2px solid ${tab === t.id ? '#1d4ed8' : 'transparent'}`, padding: '10px 18px', fontSize: 13, fontWeight: tab === t.id ? 700 : 400, color: tab === t.id ? '#1d4ed8' : '#64748b', cursor: 'pointer', whiteSpace: 'nowrap', flexShrink: 0 }}>
+            <button key={t.id} type="button" role="tab" className="cr-nav-item" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
               {t.label}
             </button>
           ))}
         </div>
-
-        {/* TAB MICROCURSOS ASIGNADOS (solo tipo microcurso) */}
-        {tab === 'asignados' && (() => {
-          const micros = asignaciones.filter(a => a.tipo === 'microcurso' || a.microcurso_titulo)
-          return (
-          <div>
-            {conMembresia ? (
-              <div style={{ background: 'linear-gradient(135deg,#1d4ed8,#1e3a8a)', borderRadius: 14, padding: '18px 22px', marginBottom: 16, color: '#fff' }}>
-                <div style={{ fontSize: 15, fontWeight: 800, marginBottom: 4 }}>⭐ Acceso a microcredenciales incluido en tu membresía {membresia.plan_nombre}</div>
-                <div style={{ fontSize: 13, opacity: .9 }}>Estamos construyendo la plataforma de microcredenciales: cursos cortos con examen y certificación verificable. Cuando esté lista aparecerá aquí y tú ya tendrás acceso.</div>
-              </div>
-            ) : (
-              <div style={{ background: '#f8fafc', border: '1px dashed #cbd5e1', borderRadius: 14, padding: '14px 18px', marginBottom: 16, color: '#475569', fontSize: 13 }}>
-                🔒 Las microcredenciales se incluyen con cualquier membresía (Lite, Pro o Master). Conócelas en la pestaña <button onClick={() => setTab('recompensas')} style={{ background: 'none', border: 'none', color: '#1d4ed8', fontWeight: 700, cursor: 'pointer', padding: 0, fontSize: 13 }}>Recompensas y Membresía</button>.
-              </div>
-            )}
-            {micros.length === 0 ? (
-              <div style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 14, padding: 40, textAlign: 'center', color: '#94a3b8' }}>
-                Aún no tienes microcredenciales asignadas.
-              </div>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill,minmax(300px,1fr))', gap: 14 }}>
-                {micros.map(a => (
-                  <div key={a.id} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 14, padding: '20px 22px' }}>
-                    <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
-                      <span style={{ background: '#eff6ff', color: '#1d4ed8', padding: '2px 8px', borderRadius: 20, fontSize: 10, fontWeight: 600 }}>
-                        {a.modalidad_asignacion === 'autogestivo' ? '📱 Autogestivo' : '⚡ Microcurso'}
-                      </span>
-                      <span style={{ background: a.estado === 'completado' ? '#f0fdf4' : '#fef9c3', color: a.estado === 'completado' ? '#059669' : '#92400e', padding: '2px 8px', borderRadius: 20, fontSize: 10, fontWeight: 600 }}>
-                        {a.estado}
-                      </span>
-                    </div>
-                    <h3 style={{ fontSize: 15, fontWeight: 700, color: '#1e293b', marginBottom: 4 }}>{a.microcurso_titulo || a.curso_nombre}</h3>
-                    {a.microcurso?.descripcion && <p style={{ color: '#64748b', fontSize: 12, marginBottom: 8 }}>{a.microcurso.descripcion}</p>}
-                    {a.microcurso?.link_externo ? (
-                      <a href={a.microcurso.link_externo} target="_blank"
-                        style={{ display: 'inline-block', background: '#1d4ed8', color: '#fff', textDecoration: 'none', borderRadius: 7, padding: '8px 18px', fontSize: 13, fontWeight: 700 }}>
-                        Tomar microcurso →
-                      </a>
-                    ) : (
-                      <span style={{ color: '#f59e0b', fontSize: 12 }}>Enlace próximamente disponible</span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-          )
-        })()}
 
         {/* TAB CERTIFICADOS */}
         {tab === 'certificados' && (
@@ -420,9 +391,17 @@ export default function EstudianteDashboard() {
           <MisCotizacionesEstudiante estudiante={estudiante} />
         )}
 
-        {/* TAB RECOMPENSAS Y MEMBRESÍA */}
-        {tab === 'recompensas' && (
-          <RecompensasTab estudiante={estudiante} onActualizado={(nuevos) => setEstudiante(e => ({ ...e, ...nuevos }))} />
+        {/* Membresía y recompensas: ahora en una ventana junto al nombre */}
+        {verBeneficios && (
+          <div className="est-modal" role="dialog" aria-modal="true" aria-label="Membresía y recompensas" onClick={() => setVerBeneficios(false)}>
+            <div className="est-modal-caja cr-claro cr-legado" onClick={e => e.stopPropagation()}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, marginBottom: 16 }}>
+                <h2 className="cr-titulo" style={{ fontSize: 24, margin: 0 }}>Membresía y recompensas</h2>
+                <button type="button" className="cr-btn-sec" onClick={() => setVerBeneficios(false)}>Cerrar</button>
+              </div>
+              <RecompensasTab estudiante={estudiante} onActualizado={(nuevos) => setEstudiante(e => ({ ...e, ...nuevos }))} />
+            </div>
+          </div>
         )}
       </div>
 
@@ -438,6 +417,7 @@ export default function EstudianteDashboard() {
       <div style={{ textAlign: 'center', padding: '20px 0 10px', borderTop: '1px solid #f1f5f9', marginTop: 24 }}>
         <LinkTerminos />
       </div>
+      <LanzadorAsistente rol="estudiante" ctx={ctxAsistente} abajo={84} />
     </div>
   )
 }
@@ -629,7 +609,7 @@ function RecompensasTab({ estudiante, onActualizado }) {
               <div style={{ fontSize: 12, color: '#8B1A1A', fontWeight: 700, marginBottom: 8 }}>🎁 {plan.tokens_mensuales} tokens de regalo cada mes</div>
             )}
             <div style={{ fontSize: 12, color: '#166534', fontWeight: 600, marginBottom: 14, lineHeight: 1.6 }}>
-              📜 Descarga de tus constancias en PDF<br />⚡ Acceso a microcredenciales (próximamente)
+              📜 Descarga ilimitada de tus constancias en PDF<br />🤖 Asistente HCD sin límite
             </div>
             <button onClick={() => setModalMembresia(plan)} style={{ width: '100%', background: '#8B1A1A', color: '#fff', border: 'none', borderRadius: 8, padding: '9px 0', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
               Solicitar membresía

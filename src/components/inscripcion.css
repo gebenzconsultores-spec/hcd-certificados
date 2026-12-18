@@ -1,0 +1,19 @@
+.ins-velo { position: fixed; inset: 0; z-index: 1300; background: rgba(20, 8, 12, .45); display: flex; align-items: flex-start; justify-content: center; padding: 4vh 16px; overflow-y: auto; animation: ins-velo .2s ease both; }
+.ins-caja { position: relative; width: min(520px, 100%); background: #fbf7f8; color: var(--cr-ink); border-radius: 28px; padding: 26px; box-shadow: 0 30px 60px -20px rgba(20, 8, 12, .5); animation: ins-caja .32s cubic-bezier(.22, 1, .36, 1) both; }
+.ins-cerrar { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; border-radius: 12px; border: none; background: var(--cr-chip); color: var(--cr-ink); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.ins-form { display: flex; flex-direction: column; gap: 14px; }
+.ins-total { background: #fff; border: 1px solid var(--cr-linea); border-radius: 16px; padding: 10px 16px; }
+.ins-fila { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 15px; }
+.ins-fila-total { font-weight: 800; font-size: 18px; font-family: var(--cr-titulo); }
+.ins-final { display: flex; flex-direction: column; gap: 14px; }
+.ins-credenciales { background: #fff6e8; border: 1px solid #f1dcb4; border-radius: 16px; padding: 12px 16px; display: flex; flex-direction: column; gap: 2px; }
+.ins-banco { margin: 0; background: #fff; border: 1px solid var(--cr-linea); border-radius: 16px; padding: 6px 16px; }
+.ins-banco > div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--cr-linea); font-size: 15px; }
+.ins-banco > div:last-child { border-bottom: none; }
+.ins-banco dt { color: var(--cr-suave); }
+.ins-banco dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.ins-mono { font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace; letter-spacing: .02em; }
+.ins-copiar { margin-left: 6px; min-height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--cr-input-borde); background: #fff; font: 600 12px 'Inter', sans-serif; cursor: pointer; }
+@keyframes ins-velo { from { opacity: 0 } to { opacity: 1 } }
+@keyframes ins-caja { from { opacity: 0; transform: translateY(14px) } to { opacity: 1; transform: none } }
+@media (prefers-reduced-motion: reduce) { .ins-velo, .ins-caja { animation: none; } }
