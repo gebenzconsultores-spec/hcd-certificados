@@ -17,7 +17,7 @@
 
 /* Cinta */
 .cinta-tarjeta { display: flex; gap: 18px; align-items: center; padding: 22px; border-radius: 28px; min-width: 0; }
-.cinta-figura { flex: none; display: flex; align-items: flex-end; justify-content: center; width: 118px; animation: est-salto .7s cubic-bezier(.34, 1.56, .64, 1) .15s both; }
+.cinta-figura { flex: none; display: flex; align-items: flex-end; justify-content: center; width: 140px; animation: est-salto .7s cubic-bezier(.34, 1.56, .64, 1) .15s both; }
 .cinta-texto { min-width: 0; flex: 1; }
 .cinta-siguiente { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; font-size: 14px; margin-bottom: 6px; }
 .cinta-pista { height: 10px; border-radius: 6px; background: rgba(139, 26, 26, .1); overflow: hidden; }
@@ -112,3 +112,4 @@
 .est-ficha { position: sticky; top: 76px; z-index: 5; margin-bottom: 12px; padding: 12px 16px; border-radius: 14px; background: linear-gradient(135deg, #fff4d6, #fde9b8); color: #5a3a00; font-weight: 700; box-shadow: 0 12px 26px -16px rgba(120,80,0,.6); animation: est-ficha .45s cubic-bezier(.22,1,.36,1) both; }
 @keyframes est-ficha { from { opacity: 0; transform: translateY(-8px) scale(.98) } to { opacity: 1; transform: none } }
 @media (prefers-reduced-motion: reduce) { .est-ficha { animation: none; } }
+

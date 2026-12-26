@@ -47,7 +47,7 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
     try {
       const c = await consumirPregunta(rol, ctxRef.current).catch(() => null)
       if (c) setCuota(c)
-      if (c && c.permitido === false) { setMensajes(m => [...m, mensajeLimite(rol, c, ctxRef.current)]); return }
+      if (c && c.permitido === false) { setMensajes(m => [...m, { ...mensajeLimite(rol, c, ctxRef.current), limite: true }]); return }
       const resp = await procesar({ texto: limpio, archivo, rol, ctx: ctxRef.current, estado: estado.current, historial })
       setMensajes(m => [...m, ...resp])
     } finally {
@@ -78,7 +78,12 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
     if (f) enviar(texto, f)
   }
 
-  const sugerenciasIniciales = mensajes.length <= 1 ? SUGERENCIAS[rol] : null
+  const sinAcceso = !!cuota && cuota.permitido === false && !cuota.ilimitado
+  useEffect(() => {
+    if (!sinAcceso) return
+    setMensajes(m => m.some(x => x.limite) ? m : [...m, { ...mensajeLimite(rol, cuota, ctxRef.current), limite: true }])
+  }, [sinAcceso]) // eslint-disable-line react-hooks/exhaustive-deps
+  const sugerenciasIniciales = mensajes.length <= 1 && !sinAcceso ? SUGERENCIAS[rol] : null
 
   return (
     <section className={`asis asis-${variante}`} aria-label={titulo}>
@@ -89,7 +94,7 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
             <h2 className="cr-titulo" style={{ fontSize: variante === 'pagina' ? 26 : 18, margin: 0 }}>{titulo}</h2>
             <p className="cr-suave" style={{ fontSize: 13, margin: '2px 0 0' }}>
               {cuota && !cuota.ilimitado && cuota.restantes !== undefined && cuota.restantes !== null
-                ? <span className="asis-cuota">{cuota.restantes === 0 ? 'Sin preguntas de prueba' : `${cuota.restantes} ${cuota.restantes === 1 ? 'pregunta' : 'preguntas'} de prueba`}</span>
+                ? <span className="asis-cuota">{cuota.restantes === 0 ? (!cuota.limite ? (rol === 'estudiante' ? 'Exclusivo para miembros' : rol === 'empresa' ? 'Disponible con plan de pago' : 'Sin acceso') : 'Sin preguntas de prueba') : `${cuota.restantes} ${cuota.restantes === 1 ? 'pregunta' : 'preguntas'} de prueba`}</span>
                 : <>{ia === true ? 'IA conectada' : ia === false ? 'Modo de prueba' : 'Pídele lo que harías a mano'} · confirmas antes de guardar</>}
             </p>
           </div>
@@ -111,7 +116,7 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
         )}
       </div>
 
-      <form className="asis-entrada" onSubmit={e => { e.preventDefault(); enviar(texto) }}>
+      <form className="asis-entrada" onSubmit={e => { e.preventDefault(); if (!sinAcceso) enviar(texto) }} aria-disabled={sinAcceso || undefined} style={sinAcceso ? { opacity: .55, pointerEvents: 'none' } : undefined}>
         {rol !== 'estudiante' && (
           <>
             <input ref={archivoRef} type="file" accept=".xlsx,.xls,.csv" onChange={alElegirArchivo} hidden />
@@ -133,12 +138,12 @@ function mensajeLimite(rol, c, ctx) {
   const id = ++idLimite
   if (rol === 'estudiante') return {
     id, de: 'bot',
-    texto: `Usaste tus ${c.limite} preguntas de prueba del Asistente HCD. Con la membresía lo usas sin límite: te recuerda tus exámenes, descarga tus constancias y resuelve tus dudas, además de otros beneficios.`,
+    texto: `${c.limite ? `Usaste tus ${c.limite} preguntas de prueba del Asistente HCD.` : 'El Asistente HCD es exclusivo para miembros.'} Con la membresía lo usas sin límite: te recuerda tus exámenes, descarga tus constancias y resuelve tus dudas, además de otros beneficios.`,
     acciones: [{ etiqueta: 'Conocer la membresía', repetible: true, ejecutar: async () => { ctx?.irA?.('recompensas'); return [] } }],
   }
   if (rol === 'empresa') return {
     id, de: 'bot',
-    texto: c.mensaje || 'Ya usaste tus preguntas de prueba del Asistente HCD. Actívalo para tu empresa y úsalo sin límite.',
+    texto: c.mensaje || 'El Asistente HCD se activa con un plan de pago para tu empresa: carga de empleados por Excel, constancias al instante y cotizaciones, sin límite.',
     acciones: [{
       etiqueta: 'Solicitar activación', ejecutar: async () => {
         const e = ctx?.empresa || {}
@@ -147,7 +152,7 @@ function mensajeLimite(rol, c, ctx) {
       },
     }],
   }
-  return { id, de: 'bot', texto: `Llegaste al límite de ${c.limite} preguntas de prueba del Asistente HCD. Pide al administrador principal que te amplíe el acceso en Configuración → Asistente HCD.` }
+  return { id, de: 'bot', texto: c.motivo === 'sesion' ? 'Tu sesión expiró. Vuelve a iniciar sesión.' : `Llegaste al límite de ${c.limite} preguntas de prueba del Asistente HCD. Pide al administrador principal que te amplíe el acceso en Configuración → Asistente HCD.` }
 }
 
 function Mensaje({ m, usadas, onAccion, onSugerencia, ocupado }) {
@@ -221,9 +226,16 @@ function BotonAccion({ a, onClick, deshabilitado }) {
 }
 
 // Botón flotante + panel lateral, para usar el asistente desde cualquier pantalla.
-export function LanzadorAsistente({ rol, ctx, abajo = 24, bloqueado = false, onBloqueado }) {
+export function LanzadorAsistente({ rol, ctx, abajo = 24, bloqueado: bloqueadoProp = false, onBloqueado }) {
   const [abierto, setAbierto] = useState(false)
   const [montado, setMontado] = useState(false)
+  const [cuota, setCuota] = useState(null)
+  const sujeto = rol === 'empresa' ? ctx?.empresa?.id : rol === 'estudiante' ? ctx?.estudiante?.id : 'admin'
+  useEffect(() => { estadoCuota(rol, ctx).then(setCuota).catch(() => {}) }, [rol, sujeto]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Sin acceso (alumno sin membresía, empresa sin activar): el botón lleva a la membresía o a la activación
+  const sinAcceso = !!cuota && cuota.permitido === false && !cuota.ilimitado
+  const bloqueado = bloqueadoProp || (sinAcceso && !!onBloqueado)
+  const etiqueta = rol === 'estudiante' ? 'Miembros' : rol === 'empresa' ? 'Activar' : 'Sin acceso'
   useEffect(() => {
     if (!abierto) return
     const esc = e => { if (e.key === 'Escape') setAbierto(false) }
@@ -236,7 +248,7 @@ export function LanzadorAsistente({ rol, ctx, abajo = 24, bloqueado = false, onB
         <button type="button" className="asis-lanzador" style={{ bottom: `calc(${abajo}px + env(safe-area-inset-bottom, 0px))` }}
           onClick={() => { if (bloqueado) { onBloqueado?.(); return } setMontado(true); setAbierto(true) }}
           aria-label={bloqueado ? 'Asistente HCD: incluido en la membresía' : 'Abrir Asistente HCD'}>
-          <IconoChispa /><span>Asistente HCD</span>{bloqueado && <span className="asis-premium">Miembros</span>}
+          <IconoChispa /><span>Asistente HCD</span>{(bloqueado || sinAcceso) && <span className="asis-premium">{etiqueta}</span>}
         </button>
       )}
       {montado && (

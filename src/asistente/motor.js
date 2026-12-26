@@ -9,7 +9,9 @@ import { leerArchivoEmpleados, compararConExistentes, ETIQUETA_ACCION, descargar
 import {
   catalogoCursos, empleadosDeEmpresa, guardarEmpleados, buscarConstancias, pendientesExamen,
   buscarParticipantes, buscarEmpresas, crearSolicitud, resumenAdmin,
+  cursosImpartidos, crearEmpresaAgente, buscarCursoCatalogo, preguntasDeCurso, generarExamenIA, guardarExamenAgente,
 } from './datos.js'
+import { extraerCorreo, extraerTelefono } from './texto.js'
 import { nuevoFlujo, aplicarMensaje, siguientePregunta, faltantes, filasResumen, datosSolicitud } from './cotizacion.js'
 import { interpretarConIA } from './ia.js'
 
@@ -35,6 +37,9 @@ export const SUGERENCIAS = {
     'Descarga la constancia de María López',
     'Da 100 tokens a Ana Méndez por participación',
     'Captura una cotización para Grupo Bajío',
+    '¿Qué cursos hemos dado este año?',
+    'Crea el perfil de la empresa Novares',
+    'Créame un examen de AMEF de 10 preguntas',
   ],
   estudiante: [
     'Mis constancias',
@@ -46,7 +51,7 @@ export const SUGERENCIAS = {
 
 const AYUDA = {
   empresa: 'Puedo subir tu lista de empleados desde Excel, buscar y descargar la constancia de un empleado, decirte quién tiene examen pendiente, darte el ID de acceso de un empleado y tomar los datos para una cotización. Todo lo que guarde te lo muestro antes para que lo confirmes.',
-  admin: 'Puedo darte el resumen del día, buscar participantes, descargar constancias, otorgar tokens, cargar participantes de una empresa desde Excel y capturar los datos de una cotización para que aparezca en Solicitudes del asistente.',
+  admin: 'Soy tu agente: consulto qué cursos hemos dado (por curso, empresa o mes), doy de alta empresas, creo exámenes con IA, te doy el resumen del día, busco participantes, descargo constancias, otorgo tokens, cargo participantes desde Excel y capturo cotizaciones. Antes de guardar cualquier cosa te muestro qué haré para que lo confirmes.',
   estudiante: 'Puedo mostrarte tus constancias, decirte qué exámenes tienes pendientes, cuántos tokens tienes y tomar tus datos para cotizar un curso.',
 }
 
@@ -59,6 +64,28 @@ export function saludo(rol, ctx) {
 // ── Detección de intención por reglas ──
 function intencionPorReglas(texto, rol) {
   const n = normalizar(texto)
+  if (rol === 'admin') {
+    if (/(curso|capacitacion)e?s? .*(hemos|habemos|se han|hayamos|dimos|dado|impartid|realizad)|(hemos|que) (dado|impartido)|cursos (dados|impartidos)/.test(n)) {
+      const anio = (texto.match(/\b(20\d\d)\b/) || [])[1]
+      const mes = MESES.findIndex(m => n.includes(m))
+      const agrupar = /por empresa|que empresas|a que empresa/.test(n) ? 'empresa' : /por mes|cada mes|mensual/.test(n) ? 'mes' : 'curso'
+      const emp = texto.match(/(?:a|para|en|de) (?:la empresa )?([A-ZÁÉÍÓÚÑ][\wÁÉÍÓÚÑáéíóúñ&.\- ]{2,40})$/)
+      return { intencion: 'cursos_impartidos', args: { anio: anio ? Number(anio) : (/este ano|este año/.test(n) ? new Date().getFullYear() : null), mes: mes >= 0 ? mes : null, agrupar, empresa: emp && !/curso/i.test(emp[1]) ? emp[1].trim() : null } }
+    }
+    const alta = texto.match(/(?:cr[eé]a(?:r|me)?|da(?:r)? de alta|registra(?:r)?|agrega(?:r)?|nueva?)\s+(?:el |un )?(?:perfil |registro )?(?:de |para )?(?:la |una )?empresa\s*:?\s*(.+)/i)
+    if (alta) {
+      const resto = alta[1]
+      const nombre = limpiarNombre(resto.split(/,| con | contacto | correo | tel[eé]fono | whats/i)[0])
+      const contacto = (resto.match(/contacto:?\s+([A-ZÁÉÍÓÚÑ][\wáéíóúñ]+(?: [A-ZÁÉÍÓÚÑ][\wáéíóúñ]+){0,3})/) || [])[1] || null
+      return { intencion: 'crear_empresa', args: { nombre, contacto, correo: extraerCorreo(resto), whatsapp: extraerTelefono(resto) } }
+    }
+    const ex = texto.match(/(?:cr[eé]a(?:r|me)?|gen[eé]ra(?:r|me)?|haz(?:me)?|[aá]rma(?:r|me)?|prep[aá]ra(?:r|me)?)\s+(?:un |el )?examen\s+(?:de |del |para |sobre )(?:el curso (?:de )?)?(.+)/i)
+    if (ex) {
+      const num = (ex[1].match(/(\d{1,2})\s*preguntas?/) || [])[1]
+      const curso = limpiarNombre(ex[1].replace(/(de|con)?\s*\d{1,2}\s*preguntas?.*$/i, ''))
+      return { intencion: 'crear_examen', args: { curso, preguntas: num ? Number(num) : 10 } }
+    }
+  }
   if (/^(hola|buen[oa]s|hey|que tal|ayuda|menu|que puedes|que haces|como funcionas)/.test(n)) return { intencion: 'ayuda' }
   if (/(cotiz|presupuesto|cuanto cuesta|precio de|quiero (un|el|tomar) curso|necesito (un|el) curso|capacitacion para|curso para \d+)/.test(n)) return { intencion: 'cotizacion' }
   if (/(constancia|certificado|diploma|dc ?3)/.test(n)) return { intencion: 'constancias', args: argsConstancia(texto) }
@@ -178,8 +205,76 @@ async function ejecutar(intencion, args, c) {
       return [bot(`Tienes ${plural(lista.length, 'empleado registrado', 'empleados registrados')}.`)]
     }
     case 'buscar_persona': return await buscarPersona(args, c)
+    case 'cursos_impartidos': return await agenteCursos(args)
+    case 'crear_empresa': return await agenteEmpresa(args, c)
+    case 'crear_examen': return await agenteExamen(args, c)
     default: return [bot(AYUDA[rol])]
   }
+}
+
+// ── Agente del administrador ──
+async function agenteCursos(a) {
+  const agrupar = ['curso', 'empresa', 'mes'].includes(a.agrupar) ? a.agrupar : 'curso'
+  const mes = a.mes === undefined || a.mes === '' ? null : a.mes
+  const r = await cursosImpartidos({ curso: a.curso, empresa: a.empresa, anio: a.anio, mes, agrupar })
+  const filtro = [a.curso && `curso "${a.curso}"`, a.empresa && `empresa "${a.empresa}"`, mes !== null && mes !== undefined && MESES[mes], a.anio].filter(Boolean).join(', ')
+  if (!r.lista.length) return [bot(`No encontré cursos impartidos${filtro ? ' con ' + filtro : ''}.`)]
+  const titulo = { curso: 'Curso', empresa: 'Empresa', mes: 'Mes' }[agrupar]
+  return [bot(`Hemos impartido ${plural(r.totalGrupos, 'grupo', 'grupos')} con ${plural(r.totalPersonas, 'persona', 'personas')}${filtro ? ` (${filtro})` : ''}:`, {
+    tabla: { columnas: [titulo, 'Veces', 'Personas', 'Última fecha'], filas: r.lista.slice(0, 25).map(x => [agrupar === 'mes' ? x.clave : x.clave, x.veces, x.personas, fecha(x.ultima + 'T12:00:00')]),
+      nota: r.lista.length > 25 ? `Mostrando 25 de ${r.lista.length}. El detalle completo está en el Dashboard.` : 'Cada "vez" es un grupo: mismo curso, fecha y empresa.' },
+    sugerencias: agrupar === 'curso' ? ['Cursos que hemos dado por empresa', 'Cursos que hemos dado por mes'] : ['Cursos que hemos dado por curso'],
+  })]
+}
+
+async function agenteEmpresa(a, c) {
+  const nombre = String(a.nombre || '').trim()
+  if (!nombre) return [bot('¿Cómo se llama la empresa? Puedes incluir contacto, correo y WhatsApp: "Crea la empresa Novares, contacto Ana Ruiz, ana@novares.com, 4421234567".')]
+  const parecidas = await buscarEmpresas(nombre).catch(() => [])
+  const aviso = parecidas.length ? `\nOjo: ya existe algo parecido: ${parecidas.slice(0, 3).map(e => `${e.nombre} (${e.id_empresa || 'sin ID'})`).join(', ')}.` : ''
+  const filas = [['Empresa', nombre], ['Contacto', a.contacto || '—'], ['Correo', a.correo || '—'], ['WhatsApp', a.whatsapp || '—'], ['Ciudad', a.ciudad || '—']]
+  return [bot(`Voy a dar de alta esta empresa con acceso al portal:${aviso}`, {
+    tabla: { columnas: ['Dato', 'Valor'], filas },
+    acciones: [
+      { etiqueta: 'Crear empresa', ejecutar: async () => {
+        const e = await crearEmpresaAgente({ nombre, contacto: a.contacto, correo: a.correo, whatsapp: a.whatsapp, ciudad: a.ciudad })
+        return [bot(`Listo, quedó dada de alta ${e.nombre}. Comparte sus datos de acceso al portal de empresa:`, {
+          tabla: { columnas: ['Dato', 'Valor'], filas: [['ID de empresa', e.id_empresa], ['Contraseña', e.password], ['Portal', `${window.location.origin}/empresa/acceso`]] },
+          acciones: [{ etiqueta: 'Ver empresas', ejecutar: async () => { c.ctx.irA?.('/admin/empresas'); return [] } }],
+        })]
+      } },
+      { etiqueta: 'Cancelar', secundaria: true, ejecutar: async () => [bot('Cancelado, no creé nada.')] },
+    ],
+  })]
+}
+
+async function agenteExamen(a, c) {
+  const nombre = String(a.curso || '').trim()
+  if (!nombre) return [bot('¿De qué curso del catálogo hago el examen? Ejemplo: "Créame un examen de AMEF de 10 preguntas".')]
+  const n = Math.min(30, Math.max(3, Number(a.preguntas) || 10))
+  const encontrados = await buscarCursoCatalogo(nombre)
+  if (!encontrados.length) return [bot(`No encontré "${nombre}" en el catálogo de cursos. Créalo primero en Catálogo de cursos o dime el nombre exacto.`)]
+  if (encontrados.length > 1 && !encontrados.some(x => normalizar(x.nombre) === normalizar(nombre))) {
+    return [bot('¿Para cuál de estos cursos?', { acciones: encontrados.slice(0, 4).map(cu => ({ etiqueta: cu.nombre, ejecutar: async () => agenteExamenCurso(cu, n, a.enfoque, c) })) })]
+  }
+  return agenteExamenCurso(encontrados.find(x => normalizar(x.nombre) === normalizar(nombre)) || encontrados[0], n, a.enfoque, c)
+}
+
+async function agenteExamenCurso(curso, n, enfoque, c) {
+  const preguntas = await generarExamenIA({ curso: curso.nombre, temario: [curso.temario, curso.descripcion].filter(Boolean).join('\n'), preguntas: n, enfoque })
+  const existentes = await preguntasDeCurso(curso.id)
+  const filas = preguntas.map((p, i) => [i + 1, p.pregunta, p.tipo === 'verdadero_falso' ? (p.correcta === 0 ? 'Verdadero' : 'Falso') : `${String.fromCharCode(65 + (Number(p.correcta) || 0))}) ${(p.opciones || [])[Number(p.correcta) || 0] || ''}`])
+  return [bot(`Preparé ${plural(preguntas.length, 'pregunta', 'preguntas')} para "${curso.nombre}". Revísalas:${existentes ? `\nEl curso ya tiene ${plural(existentes, 'pregunta', 'preguntas')}; si lo guardas, las reemplaza.` : ''}`, {
+    tabla: { columnas: ['#', 'Pregunta', 'Respuesta correcta'], filas },
+    acciones: [
+      { etiqueta: existentes ? 'Reemplazar el examen' : 'Guardar examen', ejecutar: async () => {
+        await guardarExamenAgente(curso.id, preguntas)
+        return [bot(`Listo, el examen de "${curso.nombre}" quedó guardado con ${plural(preguntas.length, 'pregunta', 'preguntas')}. Los participantes ya lo pueden presentar.`, { acciones: [{ etiqueta: 'Ver catálogo de cursos', ejecutar: async () => { c.ctx.irA?.('/admin/cursos'); return [] } }] })]
+      } },
+      { etiqueta: 'Generar otras', secundaria: true, repetible: true, ejecutar: async () => agenteExamenCurso(curso, n, enfoque, c) },
+      { etiqueta: 'Cancelar', secundaria: true, ejecutar: async () => [bot('Cancelado, no guardé nada.')] },
+    ],
+  })]
 }
 
 // ── Importar empleados desde Excel ──

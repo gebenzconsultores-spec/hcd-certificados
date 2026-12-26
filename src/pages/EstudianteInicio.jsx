@@ -6,6 +6,7 @@ import { misInscripciones, ESTADO_INSCRIPCION, dinero } from '../lib/campus'
 import { PagoTransferencia } from '../components/Inscripcion.jsx'
 import { TarjetaCinta } from '../components/Cinta.jsx'
 import Ruleta from '../components/campus/Ruleta.jsx'
+import PortadaCurso from '../components/campus/PortadaCurso.jsx'
 import './estudiante.css'
 
 const hoyISO = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' })
@@ -142,10 +143,7 @@ function CursosCampus({ cursos, inscripciones, progreso, estudiante, onCambio })
             const Contenedor = acceso ? 'a' : 'div'
             return (
               <Contenedor key={i.id} {...(acceso ? { href: `/estudiante/curso/${c.id}` } : {})} className="est-auto cr-vidrio-fuerte">
-                <div className="est-auto-portada" style={c.imagen_url ? { backgroundImage: `url("${encodeURI(c.imagen_url)}")` } : undefined}>
-                  {!c.imagen_url && <span aria-hidden="true">{(c.titulo || '?').slice(0, 1)}</span>}
-                  {c.nivel && <span className="est-auto-nivel">{c.nivel}</span>}
-                </div>
+                <PortadaCurso curso={c} titulo={false} />
                 <div className="est-auto-cuerpo">
                   <strong className="est-auto-titulo">{c.titulo}</strong>
                   <span className="cr-suave" style={{ fontSize: 13 }}>{total} {total === 1 ? 'lección' : 'lecciones'}{c.duracion_min ? ` · ${duracionTexto(c.duracion_min)}` : ''}</span>

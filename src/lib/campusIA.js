@@ -35,6 +35,17 @@ async function textoWord(archivo) {
   return r.value || ''
 }
 
+async function textoExcel(archivo) {
+  const XLSX = await import('xlsx')
+  const libro = XLSX.read(await archivo.arrayBuffer(), { type: 'array' })
+  return libro.SheetNames.slice(0, 8).map(h => {
+    const csv = XLSX.utils.sheet_to_csv(libro.Sheets[h], { blankrows: false }).split('\n').slice(0, 400).join('\n')
+    return `### Datos de Excel: ${archivo.name} / hoja "${h}"\n${csv}`
+  }).join('\n\n')
+}
+
+export const esExcel = a => /\.(xlsx|xls|csv)$/i.test(a?.name || '')
+
 export async function leerDocumentos(archivos, onAvance) {
   const textos = []
   for (const [i, a] of archivos.entries()) {
@@ -42,11 +53,12 @@ export async function leerDocumentos(archivos, onAvance) {
     let t = ''
     if (/\.pdf$/i.test(a.name) || a.type === 'application/pdf') t = await textoPDF(a)
     else if (/\.docx$/i.test(a.name)) t = await textoWord(a)
-    else if (/\.(txt|md|csv)$/i.test(a.name) || a.type.startsWith('text/')) t = await a.text()
-    else throw new Error(`"${a.name}": formato no compatible. Usa PDF, Word (.docx) o texto.`)
+    else if (esExcel(a)) t = await textoExcel(a)
+    else if (/\.(txt|md)$/i.test(a.name) || a.type.startsWith('text/')) t = await a.text()
+    else throw new Error(`"${a.name}": formato no compatible. Usa PDF, Word (.docx), Excel o texto.`)
     t = t.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim()
-    if (t.length < 200) throw new Error(`"${a.name}" casi no tiene texto que se pueda leer (¿es un escaneo?). Súbelo en Word o como PDF con texto seleccionable.`)
-    textos.push(`### Documento: ${a.name}\n${t}`)
+    if (t.length < (esExcel(a) ? 20 : 200)) throw new Error(`"${a.name}" casi no tiene texto que se pueda leer (¿es un escaneo?). Súbelo en Word o como PDF con texto seleccionable.`)
+    textos.push(esExcel(a) ? t : `### Documento: ${a.name}\n${t}`)
   }
   const total = textos.join('\n\n')
   return { texto: total.slice(0, MAX_TEXTO), recortado: total.length > MAX_TEXTO, caracteres: total.length }
@@ -65,7 +77,7 @@ async function llamar(accion, datos, intentos = 2) {
     const j = await r.json().catch(() => ({ error: r.status === 504 ? 'La IA tardó demasiado en responder.' : `Error ${r.status}` }))
     if (r.ok && j.ok) return j.resultado
     ultimo = new Error(j.error || `Error ${r.status}`)
-    if (r.status === 401 || r.status === 503 && j.sinLlave) break
+    if (r.status === 401 || (r.status === 503 && j.sinLlave) || j.limite) break
     if (r.status >= 500 || r.status === 429) await new Promise(t => setTimeout(t, 2500))
     else break
   }
@@ -125,6 +137,19 @@ export async function crearCursoConIA(op, onAvance) {
     if (error) throw new Error('No se pudo guardar una lección: ' + error.message)
   }
 
+  // Los Excel se suben como formatos de trabajo descargables
+  const excels = op.adjuntarExcel === false ? [] : op.archivos.filter(esExcel)
+  for (const a of excels) {
+    try {
+      const limpio = a.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_')
+      const ruta = `material/${Date.now()}_${limpio}`
+      const up = await supabase.storage.from('autogestivos').upload(ruta, a, { upsert: false, contentType: a.type || undefined })
+      if (up.error) throw up.error
+      const url = supabase.storage.from('autogestivos').getPublicUrl(ruta).data.publicUrl
+      await supabase.from('autogestivo_lecciones').insert({ autogestivo_id: curso.id, modulo: 'Material de trabajo', titulo: `Formato de trabajo: ${a.name.replace(/\.[^.]+$/, '')}`, tipo: 'archivo', orden: orden++, archivo_url: url, contenido: 'Descarga el formato: lo usarás en los ejemplos, las actividades de análisis y el caso del curso.', duracion_min: 5 })
+    } catch (e) { avisos.push(`No se pudo adjuntar "${a.name}" como formato: ${e.message}`) }
+  }
+
   if (op.caso) {
     onAvance?.({ etapa: 'Escribiendo el caso final con opciones de decisión…', pct: 95, cursoId: curso.id })
     try {
@@ -139,6 +164,18 @@ export async function crearCursoConIA(op, onAvance) {
 
   onAvance?.({ etapa: 'Listo', pct: 100, cursoId: curso.id })
   return { curso, avisos, fallidas }
+}
+
+// Cuántos cursos con IA quedan este mes: { usados, limite } (null si no se pudo saber)
+export async function cupoCursosIA() {
+  try { const r = await llamar('cupo', {}, 1); return r?.limite !== undefined ? r : null } catch (_) { return null }
+}
+
+// Ajusta una lección con una instrucción del consultor (texto o voz); alcance = índice de diapositiva o null (toda)
+export async function editarLeccionIA({ cursoTitulo, leccion, instruccion, alcance = null, archivos = [] }) {
+  let texto = ''
+  if (archivos.length) texto = (await leerDocumentos(archivos)).texto
+  return llamar('editar', { texto, curso: { titulo: cursoTitulo }, leccion: { titulo: leccion.titulo, diapositivas: leccion.diapositivas || [], juego: leccion.juego || null }, instruccion, alcance }, 2)
 }
 
 // Regenera solo las diapositivas y el juego de una lección existente (botón en el editor)

@@ -10,6 +10,8 @@ export default function Presentacion({ diapositivas = [], audioLeccion, titulo, 
   const [subtitulos, setSubtitulos] = useState(true)
   const [velocidad, setVelocidad] = useState(1)
   const [frase, setFrase] = useState('')
+  // poster → (al reproducir) intro animada del logo → diapositivas
+  const [fase, setFase] = useState(diapositivas.length ? 'poster' : 'diapos')
   const caja = useRef(null)
   const audio = useRef(null)
   const turno = useRef(0)
@@ -73,13 +75,20 @@ export default function Presentacion({ diapositivas = [], audioLeccion, titulo, 
     decir()
   }, [i, reproduciendo, velocidad, voz, audioLeccion]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  function iniciar() {
+    const reducir = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    setFase('intro')
+    setTimeout(() => { setFase('diapos'); setI(0); setReproduciendo(true); if (audioLeccion) audio.current?.play().catch(() => setReproduciendo(false)) }, reducir ? 300 : 2600)
+  }
   function alternar() {
+    if (fase !== 'diapos') { if (fase === 'poster') iniciar(); return }
     if (reproduciendo) { setReproduciendo(false); detener(); if (audioLeccion) audio.current?.pause(); return }
     if (ultima && !audioLeccion) setI(0)
     setReproduciendo(true)
     if (audioLeccion) audio.current?.play().catch(() => setReproduciendo(false))
   }
   function ir(n) {
+    setFase('diapos')
     detener()
     const destino = Math.max(0, Math.min(lista.length - 1, n))
     setI(destino)
@@ -109,15 +118,34 @@ export default function Presentacion({ diapositivas = [], audioLeccion, titulo, 
           onEnded={() => { setReproduciendo(false); onTerminada?.() }} onPause={() => setReproduciendo(false)} onPlay={() => setReproduciendo(true)} />
       )}
       <div className={`pr-escena pr-t-${d.plantilla || 'concepto'}`} aria-live="polite" aria-roledescription="diapositiva" aria-label={`Diapositiva ${i + 1} de ${lista.length}`}>
-        <Diapositiva key={i} d={d} n={i} />
-        {subtitulos && frase && <div className="pr-subtitulo">{frase}</div>}
+        {fase === 'diapos' && <>
+          <Decoracion plantilla={d.plantilla || 'concepto'} key={'d' + i} />
+          <Diapositiva key={i} d={d} n={i} />
+          <span className="pr-logo" aria-hidden="true"><img src="/marca/logo-hcd-3d.webp" alt="" /></span>
+        </>}
+        {fase === 'poster' && (
+          <button type="button" className="pr-poster" onClick={iniciar} aria-label={`Reproducir: ${titulo || lista[0]?.titulo || 'lección'}`}>
+            <span className="pr-poster-logo"><img src="/marca/logo-hcd-3d.webp" alt="Hablando con Datos" /></span>
+            <span className="pr-poster-titulo">{titulo || lista[0]?.titulo}</span>
+            <span className="pr-poster-play" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor" /></svg></span>
+            <span className="pr-poster-meta">{lista.length} diapositivas · con voz</span>
+          </button>
+        )}
+        {fase === 'intro' && (
+          <div className="pr-intro" aria-hidden="true">
+            <span className="pr-intro-onda" /><span className="pr-intro-onda pr-intro-onda2" />
+            <span className="pr-intro-logo"><img src="/marca/logo-hcd-3d.webp" alt="" /><i className="pr-intro-brillo" /></span>
+            <span className="pr-intro-lema">Campus en línea</span>
+          </div>
+        )}
+        {fase === 'diapos' && subtitulos && frase && <div className="pr-subtitulo">{frase}</div>}
       </div>
       <div className="pr-barra-avance" aria-hidden="true"><span style={{ width: `${((i + 1) / lista.length) * 100}%` }} /></div>
       <div className="pr-controles">
         <button type="button" className="pr-play" onClick={alternar} aria-label={reproduciendo ? 'Pausar' : 'Reproducir con voz'}>
           {reproduciendo ? <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor" /><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor" /></svg>
             : <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" fill="currentColor" /></svg>}
-          <span>{reproduciendo ? 'Pausa' : i === 0 ? 'Reproducir' : 'Continuar'}</span>
+          <span>{reproduciendo ? 'Pausa' : i === 0 || fase !== 'diapos' ? 'Reproducir' : 'Continuar'}</span>
         </button>
         <button type="button" className="pr-btn" onClick={() => ir(i - 1)} disabled={i === 0} aria-label="Diapositiva anterior">‹</button>
         <span className="pr-contador">{i + 1} / {lista.length}</span>
@@ -199,6 +227,21 @@ function Diapositiva({ d, n }) {
       {d.texto && <p className={p === 'concepto' ? 'pr-definicion pr-a2' : 'pr-sub pr-a2'}>{d.texto}</p>}
       {!!puntos.length && <ul className="pr-lista">{puntos.map((x, k) => <li key={k} style={{ animationDelay: `${0.35 + k * 0.12}s` }}>{x}</li>)}</ul>}
     </div>
+  )
+}
+
+// Decoración animada para llenar los espacios de cada plantilla (no distrae: lenta y tenue)
+function Decoracion({ plantilla }) {
+  if (plantilla === 'portada' || plantilla === 'dato') return (
+    <span className="pr-deco pr-deco-centro" aria-hidden="true"><i className="pr-d-anillo" /><i className="pr-d-anillo pr-d-anillo2" /><i className="pr-d-puntos" /></span>
+  )
+  return (
+    <span className={`pr-deco pr-deco-${plantilla}`} aria-hidden="true">
+      <i className="pr-d-anillo" /><i className="pr-d-anillo pr-d-anillo2" />
+      <i className="pr-d-puntos" />
+      <i className="pr-d-barra" /><i className="pr-d-barra pr-d-barra2" /><i className="pr-d-barra pr-d-barra3" />
+      <img className="pr-d-marca" src="/marca/logo-hcd-marca.webp" alt="" />
+    </span>
   )
 }
 

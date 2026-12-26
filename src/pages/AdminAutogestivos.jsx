@@ -5,6 +5,8 @@ import { fuenteVideo, duracionTexto } from '../lib/autogestivos'
 import { NIVELES_POR_DEFECTO } from '../lib/cintas'
 import { Karateka } from '../components/Cinta.jsx'
 import GeneradorIA from './campus-admin/GeneradorIA.jsx'
+import AjusteIA from './campus-admin/AjusteIA.jsx'
+import PortadaCurso, { ESTILOS_PORTADA } from '../components/campus/PortadaCurso.jsx'
 import AvanceAlumnos from './campus-admin/AvanceAlumnos.jsx'
 import RuletaAdmin from './campus-admin/RuletaAdmin.jsx'
 import { EditorDiapositivas, EditorJuego, EditorOpciones } from './campus-admin/EditorInteractivo.jsx'
@@ -128,7 +130,8 @@ function EditorCurso({ curso, catalogo, onCambio, onBorrado }) {
     const datos = { titulo, slug, subtitulo: f.subtitulo || null, descripcion: f.descripcion || null, nivel: f.nivel || null, imagen_url: f.imagen_url || null, curso_id: f.curso_id || null,
       solo_membresia: !!f.solo_membresia, activo: !!f.activo, duracion_manual_min: num(f.horas) ? Math.round(num(f.horas) * 60) : null, duracion_min: (num(f.horas) ? Math.round(num(f.horas) * 60) : null) || minutos || null, dias_para_terminar: Math.max(1, Number(f.dias_para_terminar) || 30), precio: num(f.precio), precio_antes: num(f.precio_antes),
       instructor: f.instructor || null, dirigido_a: f.dirigido_a || null, requisitos: f.requisitos || null,
-      que_aprenderas: String(f.aprender || '').split('\n').map(x => x.trim()).filter(Boolean), updated_at: new Date().toISOString(), ...extra }
+      que_aprenderas: String(f.aprender || '').split('\n').map(x => x.trim()).filter(Boolean), updated_at: new Date().toISOString(),
+      ...('portada_estilo' in curso ? { portada_estilo: f.portada_estilo || 'guinda' } : {}), ...extra }
     const { error } = await supabase.from('autogestivos').update(datos).eq('id', curso.id)
     setGuardando(false)
     if (error) { alert('No se pudo guardar: ' + error.message); return }
@@ -210,7 +213,22 @@ function EditorCurso({ curso, catalogo, onCambio, onBorrado }) {
               {catalogo.map(x => <option key={x.id} value={x.id}>{x.nombre}</option>)}
             </select>
           </Campo>
-          <Campo id="ag-portada" etiqueta="Portada (imagen)" ancho>
+          <div className="aa-campo aa-ancho aa-portada">
+            <span className="cr-label">Portada con imagen corporativa</span>
+            <div className="aa-portada-fila">
+              <div className="aa-portada-previa"><PortadaCurso curso={{ ...f, titulo: f.titulo || 'Título del curso' }} /></div>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}>
+                <span className="cr-suave" style={{ fontSize: 13 }}>Así se verá en el Campus. Si no subes imagen se arma sola con el estilo de la marca; el título se ajusta de tamaño solo.</span>
+                {'portada_estilo' in curso ? (
+                  <div className="cr-segmentos" role="radiogroup" aria-label="Estilo de portada" style={{ flexWrap: 'wrap', height: 'auto' }}>
+                    {ESTILOS_PORTADA.map(([v, t]) => <button key={v} type="button" role="radio" aria-checked={(f.portada_estilo || 'guinda') === v} aria-selected={(f.portada_estilo || 'guinda') === v} className="cr-pestana" disabled={!!f.imagen_url} onClick={() => c('portada_estilo')(v)}>{t}</button>)}
+                  </div>
+                ) : <span className="cr-suave" style={{ fontSize: 12 }}>Para elegir estilo ejecuta sql_campus_fase6.sql.</span>}
+                {f.imagen_url && <button type="button" className="aa-mini" style={{ alignSelf: 'flex-start' }} onClick={() => c('imagen_url')('')}>Quitar imagen y usar portada de marca</button>}
+              </div>
+            </div>
+          </div>
+          <Campo id="ag-portada" etiqueta="Imagen propia (opcional)" ancho>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
               <input id="ag-portada" className="cr-campo" style={{ flex: '1 1 260px' }} value={f.imagen_url || ''} onChange={e => c('imagen_url')(e.target.value)} placeholder="Pega una liga o sube una imagen" />
               <label className="cr-btn-sec" style={{ cursor: 'pointer' }}>Subir imagen<input type="file" accept="image/*" hidden onChange={subirPortada} /></label>
@@ -319,10 +337,11 @@ function EditorLeccion({ leccion, curso, onCerrar, onGuardado }) {
           </Campo>
           {f.tipo === 'presentacion' && (
             <div className="aa-ancho" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <EditorDiapositivas valor={f.diapositivas} onChange={c('diapositivas')} subirAudio={a => subirArchivo(a, 'audios')} />
+              <EditorDiapositivas key={'d' + version} valor={f.diapositivas} onChange={c('diapositivas')} subirAudio={a => subirArchivo(a, 'audios')} />
+              <AjusteIA curso={curso} leccion={f} onAplicado={r => { setF(p => ({ ...p, diapositivas: r.diapositivas.length ? r.diapositivas : p.diapositivas, juego: r.juego || p.juego })); setVersion(v => v + 1) }} />
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-                <button type="button" className="cr-btn-sec" disabled={regenerando || !f.titulo.trim()} onClick={regenerar}>{regenerando ? 'La IA está rediseñando…' : 'Rediseñar con IA'}</button>
-                <span className="cr-suave" style={{ fontSize: 13 }}>Usa el título, el objetivo y las diapositivas actuales para proponer una versión nueva (reemplaza diapositivas y juego).</span>
+                <button type="button" className="aa-mini" disabled={regenerando || !f.titulo.trim()} onClick={regenerar}>{regenerando ? 'La IA está rehaciendo la lección…' : 'Rehacer la lección desde cero'}</button>
+                <span className="cr-suave" style={{ fontSize: 12 }}>Propone una versión totalmente nueva (reemplaza diapositivas y juego).</span>
               </div>
               <Campo id="lc-audio" etiqueta="Narración completa en un solo audio (opcional; si la subes, reemplaza las voces por diapositiva)" ancho>
                 <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>

@@ -1,0 +1,37 @@
+/* Portadas de curso con imagen corporativa HCD */
+.pc { position: relative; aspect-ratio: 16 / 9; overflow: hidden; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end;
+  padding: clamp(12px, 4%, 20px); color: #fff; background: #5c0f14 center / cover no-repeat; container-type: inline-size; }
+.pc::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.pc-guinda { background-image: radial-gradient(120% 90% at 100% 0%, #c2566a 0%, transparent 55%), linear-gradient(140deg, #3d0a0f 0%, #8B1A1A 55%, #a8303f 100%); }
+.pc-tinta { background-image: radial-gradient(90% 80% at 100% 100%, rgba(246,215,139,.28), transparent 60%), linear-gradient(150deg, #120c10 0%, #2a1a20 60%, #3a1d26 100%); }
+.pc-claro { color: #1a1114; background-image: radial-gradient(90% 90% at 100% 0%, rgba(139,26,26,.18), transparent 60%), linear-gradient(150deg, #fffaf8 0%, #f6eef0 100%); }
+.pc-equipo { background-image: url(/marca/equipo-hcd-movil.webp); background-size: cover; background-position: 60% 20%; }
+.pc-equipo::after, .pc-imagen::after { background: linear-gradient(180deg, rgba(20,8,12,0) 30%, rgba(20,8,12,.78) 100%); }
+.pc-equipo::after { background: linear-gradient(180deg, rgba(92,15,20,.15) 0%, rgba(40,8,12,.85) 100%); }
+
+/* Decoración animada (anillos de la marca) */
+.pc-deco { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.pc-deco i { position: absolute; border-radius: 50%; border: 2px solid rgba(255,255,255,.16); }
+.pc-claro .pc-deco i { border-color: rgba(139,26,26,.14); }
+.pc-tinta .pc-deco i { border-color: rgba(246,215,139,.22); }
+.pc-deco i:nth-child(1) { width: 70%; aspect-ratio: 1; right: -22%; top: -38%; animation: pc-gira 22s linear infinite; border-style: dashed; }
+.pc-deco i:nth-child(2) { width: 42%; aspect-ratio: 1; right: -6%; top: -14%; }
+.pc-deco i:nth-child(3) { width: 14%; aspect-ratio: 1; right: 12%; top: 10%; background: rgba(255,255,255,.12); border: none; animation: pc-flota 6s ease-in-out infinite; }
+.pc-claro .pc-deco i:nth-child(3) { background: rgba(139,26,26,.1); }
+
+.pc-marca { position: absolute; top: clamp(10px, 4%, 14px); right: clamp(10px, 4%, 14px); display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 5px; border-radius: 999px;
+  background: rgba(255,255,255,.94); color: #5c0f14; font: 700 11px 'Inter', sans-serif; letter-spacing: .02em; box-shadow: 0 4px 14px -6px rgba(0,0,0,.35); }
+.pc-marca img { width: 18px; height: 18px; object-fit: contain; }
+.pc-nivel { position: absolute; top: clamp(10px, 4%, 14px); left: clamp(10px, 4%, 14px); padding: 4px 11px; border-radius: 999px; background: rgba(255,255,255,.94); color: #5c0f14;
+  font: 700 12px/1.4 'Inter', sans-serif; letter-spacing: normal; }
+.pc-claro .pc-nivel, .pc-claro .pc-marca { background: #fff; border: 1px solid #ecdfe2; }
+.pc-titulo { font-family: var(--cr-titulo, 'Plus Jakarta Sans', sans-serif); font-weight: 800; line-height: 1.08; letter-spacing: -.015em; max-width: 92%;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; text-wrap: balance; text-shadow: 0 2px 18px rgba(0,0,0,.22); }
+.pc-claro .pc-titulo { text-shadow: none; }
+.pc-t-xl { font-size: clamp(22px, 11cqi, 38px); }
+.pc-t-l { font-size: clamp(19px, 8.2cqi, 30px); }
+.pc-t-m { font-size: clamp(16px, 6.4cqi, 24px); }
+.pc-t-s { font-size: clamp(14px, 5.2cqi, 20px); -webkit-line-clamp: 4; }
+@keyframes pc-gira { to { transform: rotate(360deg) } }
+@keyframes pc-flota { 50% { transform: translateY(8px) } }
+@media (prefers-reduced-motion: reduce) { .pc-deco i { animation: none !important; } }

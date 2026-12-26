@@ -12,7 +12,7 @@ export function sesionEstudiante() {
 
 export async function catalogoCampus() {
   const { data, error } = await supabase.from('autogestivos')
-    .select('id, slug, titulo, subtitulo, descripcion, imagen_url, nivel, precio, precio_antes, duracion_min, instructor, orden, lecciones:autogestivo_lecciones(id, tipo, duracion_min)')
+    .select('*, lecciones:autogestivo_lecciones(id, tipo, duracion_min)')
     .eq('activo', true).order('orden').order('created_at')
   if (error) throw FALTA.test(error.message || '') ? new Error(CAMPUS_SIN_SQL) : error
   let inscritos = {}

@@ -2,8 +2,9 @@
 --  Asistente HCD · límites de preguntas por tipo de usuario
 --   - Administrador principal (tú): ilimitado.
 --   - Otros administradores: 10 preguntas en total (prueba).
---   - Empresas: 3 preguntas de prueba; después se activa con costo.
---   - Alumnos: con membresía activa ilimitado; sin membresía 3 de prueba.
+--   - Empresas: solo con plan de pago (acceso que activa el admin). Prueba gratis = 0.
+--   - Alumnos: solo con membresía activa (ilimitado). Prueba gratis = 0.
+--   - Cursos creados con IA: máximo 10 por mes (todos los administradores juntos).
 --  Los límites y los accesos ilimitados se editan en Admin → Asistente HCD.
 --  Ejecutar completo en Supabase → SQL Editor. Se puede correr más de una vez.
 -- ═══════════════════════════════════════════════════════════════════════
@@ -11,14 +12,16 @@
 create table if not exists public.asistente_config (
   id int primary key default 1 check (id = 1),
   limite_admin int not null default 10,
-  limite_empresa int not null default 3,
-  limite_estudiante int not null default 3,
+  limite_empresa int not null default 0,
+  limite_estudiante int not null default 0,
+  limite_cursos_ia_mes int not null default 10,
   mensaje_limite_empresa text,
   updated_at timestamptz not null default now()
 );
 insert into public.asistente_config (id, mensaje_limite_empresa) values (1,
-  'Ya usaste tus preguntas de prueba del Asistente HCD. Actívalo para tu empresa y úsalo sin límite: carga de empleados por Excel, constancias al instante y cotizaciones.')
+  'El Asistente HCD se activa con un plan de pago para tu empresa: carga de empleados por Excel, constancias al instante y cotizaciones, sin límite. Solicita la activación y un asesor te contacta.')
 on conflict (id) do nothing;
+alter table public.asistente_config add column if not exists limite_cursos_ia_mes int not null default 10;
 
 -- Administradores principales (ilimitados y los únicos que cambian límites y accesos)
 create table if not exists public.asistente_superadmins (

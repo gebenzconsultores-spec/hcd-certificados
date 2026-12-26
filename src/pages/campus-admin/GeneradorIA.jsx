@@ -1,22 +1,25 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { crearCursoConIA, JUEGOS } from '../../lib/campusIA'
+import { crearCursoConIA, cupoCursosIA, JUEGOS } from '../../lib/campusIA'
 
 // "Crear curso con IA": el consultor sube sus documentos y la IA arma el curso completo como borrador.
 export default function GeneradorIA({ onCerrar, onCreado }) {
   const [archivos, setArchivos] = useState([])
-  const [f, setF] = useState({ titulo: '', horas: '3', nivel: 'Intermedio', publico: '', dias: '30', web: false, consulta: '', caso: true, juegos: Object.keys(JUEGOS) })
+  const [f, setF] = useState({ titulo: '', horas: '3', nivel: 'Intermedio', publico: '', dias: '30', web: false, consulta: '', caso: true, adjuntarExcel: true, juegos: Object.keys(JUEGOS) })
   const [avance, setAvance] = useState(null)
   const [error, setError] = useState('')
   const [resultado, setResultado] = useState(null)
   const [arrastre, setArrastre] = useState(false)
   const entrada = useRef(null)
+  const [cupo, setCupo] = useState(null)
+  useEffect(() => { cupoCursosIA().then(setCupo) }, [])
+  const sinCupo = !!cupo && cupo.usados >= cupo.limite
   const c = k => v => setF(p => ({ ...p, [k]: v }))
   const trabajando = !!avance && !resultado && !error
 
   function agregar(lista) {
-    const nuevos = [...lista].filter(a => /\.(pdf|docx|txt|md)$/i.test(a.name))
-    if (nuevos.length < lista.length) setError('Solo se aceptan PDF, Word (.docx) y texto.')
+    const nuevos = [...lista].filter(a => /\.(pdf|docx|txt|md|xlsx|xls|csv)$/i.test(a.name))
+    if (nuevos.length < lista.length) setError('Solo se aceptan PDF, Word (.docx), Excel (.xlsx, .csv) y texto.')
     else setError('')
     setArchivos(a => [...a, ...nuevos].slice(0, 6))
   }
@@ -29,7 +32,7 @@ export default function GeneradorIA({ onCerrar, onCreado }) {
     try {
       const r = await crearCursoConIA({
         archivos, titulo: f.titulo.trim(), horas: Number(f.horas) || 2, nivel: f.nivel, publico: f.publico.trim(),
-        web: { activo: f.web, consulta: f.consulta.trim() }, juegos: f.juegos, caso: f.caso, diasParaTerminar: Number(f.dias) || 30,
+        web: { activo: f.web, consulta: f.consulta.trim() }, juegos: f.juegos, caso: f.caso, adjuntarExcel: f.adjuntarExcel, diasParaTerminar: Number(f.dias) || 30,
       }, setAvance)
       setResultado(r)
     } catch (err) { setError(err.message || 'No se pudo crear el curso.') }
@@ -41,6 +44,7 @@ export default function GeneradorIA({ onCerrar, onCreado }) {
         <div className="ia-cabeza">
           <span className="ia-chip">Diseñador con IA</span>
           <h2 className="cr-titulo" style={{ fontSize: 24, margin: '6px 0 4px' }}>Crear curso desde tus documentos</h2>
+          {cupo && <p className={sinCupo ? 'cr-aviso-error' : 'cr-suave'} style={{ margin: '0 0 6px', fontSize: 13, fontWeight: 600 }}>{sinCupo ? `Ya se usaron los ${cupo.limite} cursos con IA de este mes. Amplía el límite en Configuración → Asistente HCD.` : `Este mes llevas ${cupo.usados} de ${cupo.limite} cursos creados con IA.`}</p>}
           <p className="cr-suave" style={{ margin: 0, fontSize: 14 }}>Sube tu manual o presentación. La IA arma módulos, lecciones con diapositivas narradas, juegos de reforzamiento y el caso final. Queda como borrador para que lo revises y apruebes.</p>
         </div>
 
@@ -64,8 +68,8 @@ export default function GeneradorIA({ onCerrar, onCreado }) {
               onDrop={e => { e.preventDefault(); setArrastre(false); agregar(e.dataTransfer.files) }}>
               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg>
               <span><strong>Arrastra aquí tus documentos</strong> o <button type="button" className="ia-liga" onClick={() => entrada.current?.click()}>elígelos</button></span>
-              <span className="cr-suave" style={{ fontSize: 13 }}>PDF, Word o texto · hasta 6 archivos</span>
-              <input ref={entrada} type="file" accept=".pdf,.docx,.txt,.md" multiple hidden onChange={e => { agregar(e.target.files); e.target.value = '' }} />
+              <span className="cr-suave" style={{ fontSize: 13 }}>PDF, Word, Excel o texto · hasta 6 archivos</span>
+              <input ref={entrada} type="file" accept=".pdf,.docx,.txt,.md,.xlsx,.xls,.csv" multiple hidden onChange={e => { agregar(e.target.files); e.target.value = '' }} />
             </div>
             {!!archivos.length && (
               <ul className="ia-archivos">
@@ -88,6 +92,7 @@ export default function GeneradorIA({ onCerrar, onCreado }) {
                 </div>
               </div>
               <label className="aa-check aa-ancho"><input type="checkbox" checked={f.caso} onChange={e => c('caso')(e.target.checked)} /> Agregar caso final con opciones de decisión y resolución</label>
+              {archivos.some(a => /\.(xlsx|xls|csv)$/i.test(a.name)) && <label className="aa-check aa-ancho"><input type="checkbox" checked={f.adjuntarExcel} onChange={e => c('adjuntarExcel')(e.target.checked)} /> Dejar los Excel como formato descargable del curso (la IA ya los usa en ejemplos, análisis y el caso)</label>}
               <label className="aa-check aa-ancho"><input type="checkbox" checked={f.web} onChange={e => c('web')(e.target.checked)} /> Agregar contenido de búsqueda web (opcional)</label>
               {f.web && <div className="aa-campo aa-ancho"><label className="cr-label" htmlFor="ia-web">¿Qué buscar en la web?</label><input id="ia-web" className="cr-campo" value={f.consulta} onChange={e => c('consulta')(e.target.value)} placeholder="Ej. cambios del manual AMEF AIAG-VDA y ejemplos recientes" /><small className="cr-suave">Cada búsqueda tiene un costo pequeño adicional en tu cuenta de Anthropic.</small></div>}
             </div>
@@ -97,7 +102,7 @@ export default function GeneradorIA({ onCerrar, onCreado }) {
         {error && <div className="cr-aviso-error" role="alert">{error}</div>}
         {!resultado && (
           <div className="aa-acciones">
-            {!trabajando && <button type="submit" className="cr-btn" disabled={!archivos.length}>Crear curso</button>}
+            {!trabajando && <button type="submit" className="cr-btn" disabled={!archivos.length || sinCupo}>Crear curso</button>}
             {!trabajando && <button type="button" className="cr-btn-sec" onClick={onCerrar}>Cancelar</button>}
             {error && avance?.cursoId && <button type="button" className="cr-btn-sec" onClick={() => onCreado(avance.cursoId)}>Ver lo que se alcanzó a crear</button>}
           </div>

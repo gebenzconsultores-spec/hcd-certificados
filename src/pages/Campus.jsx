@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { PantallaCristal } from '../components/Cristal.jsx'
 import { catalogoCampus, dinero, sesionEstudiante, guardarRef } from '../lib/campus'
 import { duracionTexto } from '../lib/autogestivos'
+import PortadaCurso from '../components/campus/PortadaCurso.jsx'
 import './campus.css'
 
 // Campus autogestivo: catálogo público de cursos en video.
@@ -26,23 +27,35 @@ export default function Campus() {
     <PantallaCristal subtitulo="Campus"
       extraDerecha={<a href={sesion ? '/estudiante/dashboard' : '/estudiante/acceso'} className="cr-btn-sec" style={{ borderRadius: 999 }}>{sesion ? 'Mi portal' : 'Entrar'}</a>}>
       <div className="campus">
-        <section className="campus-hero cr-vidrio">
-          <div style={{ flex: '1 1 420px', minWidth: 0 }}>
-            <h1 className="cr-titulo" style={{ fontSize: 'clamp(34px,5vw,54px)', margin: 0 }}>Aprende a tu ritmo con el Campus HCD</h1>
-            <p className="cr-suave" style={{ fontSize: 17, lineHeight: 1.55, margin: '12px 0 0', maxWidth: 620 }}>
-              Cursos en video de Core Tools, AMEF, MSA, R&R y TISAX, con manuales, actividades, un caso real resuelto y examen final con constancia verificable.
-            </p>
+        <section className="ch" aria-labelledby="ch-titulo">
+          <div className="ch-texto">
+            <span className="ch-chip"><img src="/marca/logo-hcd-marca.webp" alt="" width="20" height="20" />Campus en línea HCD</span>
+            <h1 id="ch-titulo" className="ch-h1">Capacitación que se nota <em>en la planta</em></h1>
+            <p className="ch-p">Core Tools, AMEF, MSA, R&amp;R y TISAX a tu ritmo: presentaciones narradas, juegos de repaso, casos reales y constancia con QR.</p>
+            <div className="ch-acciones">
+              <a href="#campus-cat" className="cr-btn ch-btn">Ver cursos</a>
+              <a href={sesion ? '/estudiante/dashboard' : '/estudiante/acceso'} className="cr-btn-sec ch-btn">{sesion ? 'Ir a mi portal' : 'Ya tengo cuenta'}</a>
+            </div>
+            <dl className="ch-cifras">
+              <div><dt>Cursos</dt><dd>{cursos ? cursos.length : '—'}</dd></div>
+              <div><dt>Acceso</dt><dd>24/7</dd></div>
+              <div><dt>Constancia</dt><dd>QR</dd></div>
+            </dl>
           </div>
-          <div className="campus-cifras">
-            <div><strong>{cursos ? cursos.length : '—'}</strong><span>cursos</span></div>
-            <div><strong>24/7</strong><span>acceso en línea</span></div>
-            <div><strong>QR</strong><span>constancia verificable</span></div>
+          <div className="ch-visual" aria-hidden="true">
+            <span className="ch-arco" />
+            <span className="ch-anillo" />
+            <picture>
+              <source media="(max-width: 700px)" srcSet="/marca/equipo-hcd-movil.webp" />
+              <img src="/marca/equipo-hcd.webp" alt="" width="1344" height="756" fetchpriority="high" />
+            </picture>
+            <span className="ch-sello"><strong>+IATF 16949</strong>enfoque automotriz</span>
           </div>
         </section>
 
         <section aria-labelledby="campus-cat">
           <div className="campus-cabeza">
-            <h2 id="campus-cat" className="cr-titulo" style={{ fontSize: 26, margin: 0 }}>Cursos disponibles</h2>
+            <h2 id="campus-cat" className="cr-titulo" style={{ fontSize: 26, margin: 0, scrollMarginTop: 90 }}>Cursos disponibles</h2>
             <div className="campus-filtros">
               <label className="campus-oculto" htmlFor="campus-busca">Buscar curso</label>
               <input id="campus-busca" className="cr-campo" placeholder="Buscar: AMEF, MSA, TISAX…" value={busca} onChange={e => setBusca(e.target.value)} />
@@ -83,10 +96,7 @@ function TarjetaCurso({ c }) {
   const ruta = `/campus/${c.slug || c.id}`
   return (
     <a href={ruta} className="campus-tarjeta cr-vidrio-fuerte">
-      <div className="campus-portada" style={c.imagen_url ? { backgroundImage: `url("${encodeURI(c.imagen_url)}")` } : undefined}>
-        {!c.imagen_url && <span aria-hidden="true">{c.titulo}</span>}
-        {c.nivel && <span className="campus-etiqueta">{c.nivel}</span>}
-      </div>
+      <PortadaCurso curso={c} titulo={!c.imagen_url} />
       <div className="campus-tarjeta-cuerpo">
         <h3 className={c.imagen_url ? 'campus-tarjeta-titulo' : 'campus-oculto'}>{c.titulo}</h3>
         {c.subtitulo && <p className="cr-suave campus-sub">{c.subtitulo}</p>}

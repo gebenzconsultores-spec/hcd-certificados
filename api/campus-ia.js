@@ -22,6 +22,8 @@ const PLANTILLAS = ['portada', 'concepto', 'puntos', 'pasos', 'comparar', 'dato'
 const SISTEMA = `Eres diseñador instruccional senior de Hablando con Datos (HCD), consultora mexicana de calidad automotriz e industrial (IATF 16949, Core Tools, AMEF, MSA, SPC, TISAX, etc.).
 Diseñas cursos en línea autogestivos para adultos que trabajan en planta: lenguaje claro, español de México, ejemplos de manufactura reales, frases cortas.
 Usa SOLO la información del material del consultor y, si se incluyen, las notas de investigación web. No inventes cifras, normas ni requisitos; si algo no está en el material, sé general.
+Si el material trae datos de Excel (secciones "### Datos de Excel"), úsalos para ejemplos con números reales, actividades de análisis y el caso final; menciona que el alumno puede descargar el formato.
+Cuida siempre la ortografía y los acentos del español.
 Las diapositivas son microvideos: poco texto en pantalla (máximo ~25 palabras por diapositiva) y la explicación va en la narración (2 a 4 oraciones naturales, como si hablara un instructor).`
 
 // ─────────────────────────── esquemas de salida ───────────────────────────
@@ -157,6 +159,24 @@ async function claude({ contenido, esquema, nombre, maxTokens = 8000, herramient
 
 const limpiar = s => String(s || '').trim()
 
+// Límite de cursos creados con IA por mes (Admin → Configuración → Asistente HCD). Cuenta todos los administradores.
+async function cursosIADisponibles(req) {
+  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL
+  const anon = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
+  const auth = String(req.headers.authorization || '')
+  const h = { apikey: anon, authorization: auth }
+  try {
+    const c = await fetch(`${url}/rest/v1/asistente_config?select=limite_cursos_ia_mes&id=eq.1`, { headers: h })
+    if (!c.ok) return { ok: true } // límites aún no activados
+    const limite = Number((await c.json())?.[0]?.limite_cursos_ia_mes ?? 10)
+    const hoy = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/Mexico_City' }))
+    const inicio = `${hoy.getFullYear()}-${String(hoy.getMonth() + 1).padStart(2, '0')}-01T00:00:00-06:00`
+    const r = await fetch(`${url}/rest/v1/autogestivos?select=id&generado_ia=eq.true&created_at=gte.${encodeURIComponent(inicio)}`, { headers: { ...h, prefer: 'count=exact', range: '0-0' } })
+    const usados = Number(String(r.headers.get('content-range') || '').split('/')[1]) || 0
+    return { ok: usados < limite, usados, limite }
+  } catch (_) { return { ok: true } }
+}
+
 // ─────────────────────────── acciones ───────────────────────────
 async function investigar({ tema, consulta }) {
   const pedido = `Investiga en la web información actual y confiable para un curso sobre: "${limpiar(tema)}".
@@ -206,6 +226,25 @@ ${notasWeb ? `\n<notas_investigacion_web>\n${String(notasWeb).slice(0, 4000)}\n<
   return r
 }
 
+// Ajusta una lección existente según lo que pide el consultor (texto o dictado por voz)
+async function editar({ texto, curso, leccion: l, instruccion, alcance }) {
+  const diaps = Array.isArray(l?.diapositivas) ? l.diapositivas.slice(0, 20) : []
+  const enfoque = Number.isInteger(alcance) && alcance >= 0 && alcance < diaps.length
+    ? `Cambia SOLO la diapositiva número ${alcance + 1}; las demás devuélvelas idénticas (salvo errores de ortografía).`
+    : 'Puedes cambiar cualquier diapositiva, agregar o quitar las necesarias.'
+  const pedido = `Curso: "${limpiar(curso?.titulo)}". Lección: "${limpiar(l?.titulo)}".
+Diapositivas actuales (JSON):
+${JSON.stringify(diaps.map(d => ({ plantilla: d.plantilla, titulo: d.titulo, texto: d.texto, puntos: d.puntos, dato: d.dato, narracion: d.narracion })))}
+Juego actual (JSON): ${JSON.stringify(l?.juego || null)}
+
+Instrucción del consultor: "${limpiar(instruccion).slice(0, 1500)}"
+${enfoque}
+Respeta todo lo que no se pida cambiar. Si pide cambiar el tipo de una diapositiva (por ejemplo, quitar una comparación), elige otra plantilla adecuada.
+Devuelve TODAS las diapositivas resultantes en orden y el juego (igual al actual si no se pidió cambiarlo; si el actual es null usa tipo "quiz").`
+  const contenido = texto ? [bloqueDocumento(texto), { type: 'text', text: pedido }] : [{ type: 'text', text: pedido }]
+  return claude({ contenido, esquema: S.leccion, nombre: 'leccion_ajustada', maxTokens: 7000 })
+}
+
 async function caso({ texto, curso, idea, lecciones }) {
   const pedido = `Curso: "${limpiar(curso?.titulo)}". Lecciones: ${(lecciones || []).map(limpiar).join('; ')}.
 Idea del caso: ${limpiar(idea) || 'situación realista de planta que obligue a aplicar lo aprendido'}.
@@ -225,10 +264,16 @@ export default async function handler(req, res) {
   const b = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {})
   try {
     let r
+    if (b.accion === 'cupo') { res.status(200).json({ ok: true, resultado: await cursosIADisponibles(req) }); return }
+    if (b.accion === 'investigar' || b.accion === 'plan') {
+      const cupo = await cursosIADisponibles(req)
+      if (!cupo.ok) { res.status(429).json({ error: `Ya se crearon ${cupo.usados} de ${cupo.limite} cursos con IA este mes. Puedes ampliar el límite en Configuración → Asistente HCD o esperar al próximo mes.`, limite: true }); return }
+    }
     if (b.accion === 'investigar') r = await investigar(b)
     else if (b.accion === 'plan') r = await plan(b)
     else if (b.accion === 'leccion') r = await leccion(b)
     else if (b.accion === 'caso') r = await caso(b)
+    else if (b.accion === 'editar') r = await editar(b)
     else { res.status(400).json({ error: 'Acción no válida' }); return }
     res.status(200).json({ ok: true, resultado: r, modelo: MODELO() })
   } catch (e) {

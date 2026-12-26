@@ -70,7 +70,7 @@ export default function AdminAsistente() {
     cargar()
   }
   async function guardarCfg() {
-    const { error: e } = await supabase.from('asistente_config').update({ limite_admin: Number(cfg.limite_admin) || 0, limite_empresa: Number(cfg.limite_empresa) || 0, limite_estudiante: Number(cfg.limite_estudiante) || 0, mensaje_limite_empresa: cfg.mensaje_limite_empresa || null, updated_at: new Date().toISOString() }).eq('id', 1)
+    const { error: e } = await supabase.from('asistente_config').update({ limite_admin: Number(cfg.limite_admin) || 0, limite_empresa: Number(cfg.limite_empresa) || 0, limite_estudiante: Number(cfg.limite_estudiante) || 0, limite_cursos_ia_mes: Math.max(0, Number(cfg.limite_cursos_ia_mes) || 0), mensaje_limite_empresa: cfg.mensaje_limite_empresa || null, updated_at: new Date().toISOString() }).eq('id', 1)
     if (e) { alert('No se pudo guardar: ' + e.message); return }
     setAviso('Límites guardados'); setTimeout(() => setAviso(''), 2000)
   }
@@ -111,7 +111,7 @@ export default function AdminAsistente() {
       <header>
         <div className="cr-suave" style={{ fontSize: 14 }}>Configuración</div>
         <h1 className="cr-titulo" style={{ fontSize: 'clamp(28px,4vw,38px)', margin: '4px 0 0' }}>Asistente HCD</h1>
-        <p className="cr-suave" style={{ margin: '6px 0 0', maxWidth: 760, lineHeight: 1.5 }}>Cada pregunta que se escribe al asistente cuenta. El administrador principal y los alumnos con membresía activa lo usan sin límite; los demás tienen preguntas de prueba. Aquí das acceso ilimitado a una empresa que lo contrató o más preguntas a alguien.</p>
+        <p className="cr-suave" style={{ margin: '6px 0 0', maxWidth: 760, lineHeight: 1.5 }}>Tú (administrador principal) y los alumnos con membresía activa usan el asistente sin límite. Las empresas lo usan cuando pagan su plan: aquí les das acceso ilimitado (con fecha de vencimiento si quieres). Los demás administradores tienen 10 preguntas. También controlas cuántos cursos se pueden crear con IA al mes.</p>
       </header>
 
       {!hayPrincipal && (
@@ -134,12 +134,13 @@ export default function AdminAsistente() {
       </div>
 
       <section className="cr-vidrio-fuerte aa-panel">
-        <div className="aa-panel-cabeza"><h2 className="cr-titulo" style={{ fontSize: 22, margin: 0 }}>Preguntas de prueba</h2>{aviso && <span role="status" style={{ color: 'var(--cr-ok)', fontWeight: 600 }}>{aviso}</span>}</div>
+        <div className="aa-panel-cabeza"><h2 className="cr-titulo" style={{ fontSize: 22, margin: 0 }}>Límites</h2>{aviso && <span role="status" style={{ color: 'var(--cr-ok)', fontWeight: 600 }}>{aviso}</span>}</div>
         <fieldset disabled={soloLectura} style={{ border: 'none', padding: 0, margin: 0 }}>
           <div className="aa-form">
             <div className="aa-campo"><label className="cr-label" htmlFor="as-la">Otros administradores (en total)</label><input id="as-la" className="cr-campo" type="number" min="0" value={cfg.limite_admin ?? 10} onChange={e => setCfg(c => ({ ...c, limite_admin: e.target.value }))} /></div>
-            <div className="aa-campo"><label className="cr-label" htmlFor="as-le">Empresas (de prueba)</label><input id="as-le" className="cr-campo" type="number" min="0" value={cfg.limite_empresa ?? 3} onChange={e => setCfg(c => ({ ...c, limite_empresa: e.target.value }))} /></div>
-            <div className="aa-campo"><label className="cr-label" htmlFor="as-ls">Alumnos sin membresía (de prueba)</label><input id="as-ls" className="cr-campo" type="number" min="0" value={cfg.limite_estudiante ?? 3} onChange={e => setCfg(c => ({ ...c, limite_estudiante: e.target.value }))} /></div>
+            <div className="aa-campo"><label className="cr-label" htmlFor="as-cia">Cursos creados con IA por mes</label><input id="as-cia" className="cr-campo" type="number" min="0" value={cfg.limite_cursos_ia_mes ?? 10} onChange={e => setCfg(c => ({ ...c, limite_cursos_ia_mes: e.target.value }))} /></div>
+            <div className="aa-campo"><label className="cr-label" htmlFor="as-le">Empresas sin plan: preguntas de prueba (0 = solo con pago)</label><input id="as-le" className="cr-campo" type="number" min="0" value={cfg.limite_empresa ?? 0} onChange={e => setCfg(c => ({ ...c, limite_empresa: e.target.value }))} /></div>
+            <div className="aa-campo"><label className="cr-label" htmlFor="as-ls">Alumnos sin membresía: preguntas de prueba (0 = solo miembros)</label><input id="as-ls" className="cr-campo" type="number" min="0" value={cfg.limite_estudiante ?? 0} onChange={e => setCfg(c => ({ ...c, limite_estudiante: e.target.value }))} /></div>
             <div className="aa-campo aa-ancho"><label className="cr-label" htmlFor="as-me">Mensaje para la empresa cuando se le acaban</label><textarea id="as-me" className="cr-campo aa-area" rows={2} value={cfg.mensaje_limite_empresa || ''} onChange={e => setCfg(c => ({ ...c, mensaje_limite_empresa: e.target.value }))} /></div>
           </div>
           {!soloLectura && <div className="aa-acciones"><button type="button" className="cr-btn" onClick={guardarCfg}>Guardar límites</button></div>}

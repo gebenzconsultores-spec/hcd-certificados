@@ -29,6 +29,21 @@ const HERRAMIENTAS = {
   resumen: { descripcion: 'Resumen o estadísticas del día.', params: {}, roles: ['admin'] },
   ir_solicitudes: { descripcion: 'Ver solicitudes del asistente.', params: {}, roles: ['admin'] },
   tokens: { descripcion: 'Su saldo de tokens o recompensas.', params: {}, roles: ['estudiante'] },
+  cursos_impartidos: {
+    descripcion: 'Consultar qué cursos hemos dado/impartido (historial), cuántas veces y a cuántas personas, por curso, empresa o mes.',
+    params: { curso: 'Filtrar por curso', empresa: 'Filtrar por empresa', anio: 'Año (entero, p. ej. 2026)', mes: 'Mes 0-11', agrupar: 'curso, empresa o mes' },
+    roles: ['admin'],
+  },
+  crear_empresa: {
+    descripcion: 'Dar de alta / crear el perfil de una empresa cliente con acceso a su portal.',
+    params: { nombre: 'Nombre de la empresa', contacto: 'Nombre del contacto', correo: 'Correo del contacto', whatsapp: 'Teléfono a 10 dígitos', ciudad: 'Ciudad' },
+    roles: ['admin'],
+  },
+  crear_examen: {
+    descripcion: 'Crear/generar el examen de un curso del catálogo con preguntas de opción múltiple y verdadero/falso.',
+    params: { curso: 'Nombre del curso', preguntas: 'Número de preguntas (entero, 10 por defecto)', enfoque: 'Temas o enfoque que pidió' },
+    roles: ['admin'],
+  },
   verificar: { descripcion: 'Cómo verificar una constancia (QR).', params: {}, roles: ['estudiante'] },
 }
 
@@ -36,7 +51,8 @@ const SISTEMA = rol => `Eres el Asistente HCD de Hablando con Datos (capacitaci�
 Hablas con un usuario con rol "${rol}". Responde SIEMPRE en español de México, breve y amable.
 Si el mensaje corresponde a una de tus herramientas, llama exactamente UNA herramienta con los datos que el usuario dio (no inventes datos).
 Si es una pregunta general sobre la plataforma, responde en texto en máximo 3 oraciones.
-Nunca prometas precios: las cotizaciones las prepara un asesor.`
+Nunca prometas precios: las cotizaciones las prepara un asesor.
+${rol === 'admin' ? 'Con el administrador actúas como agente: si pide consultar datos, dar de alta algo o crear un examen, usa la herramienta correspondiente; el portal le muestra el resultado y pide confirmación antes de guardar.' : ''}`
 
 function herramientasPara(rol) {
   return Object.entries(HERRAMIENTAS)
@@ -46,7 +62,7 @@ function herramientasPara(rol) {
       descripcion: h.descripcion,
       esquema: {
         type: 'object',
-        properties: Object.fromEntries(Object.entries(h.params).map(([k, d]) => [k, { type: ['personas', 'cantidad', 'mes'].includes(k) ? 'integer' : k === 'todas' ? 'boolean' : 'string', description: d }])),
+        properties: Object.fromEntries(Object.entries(h.params).map(([k, d]) => [k, { type: ['personas', 'cantidad', 'mes', 'anio', 'preguntas'].includes(k) ? 'integer' : k === 'todas' ? 'boolean' : 'string', description: d }])),
       },
     }))
 }
@@ -124,6 +140,9 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return res.status(405).json({ error: 'Método no permitido' }) }
   if (!process.env.ANTHROPIC_API_KEY && !process.env.AI_GATEWAY_API_KEY) return res.status(200).json({ modo: 'prueba' })
 
+  const cuerpo0 = typeof req.body === 'string' ? safeJSON(req.body) : (req.body || {})
+  if (cuerpo0.accion === 'generar_examen') return generarExamen(req, res, cuerpo0)
+
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'anon'
   if (excedeLimite(ip)) return res.status(429).json({ error: 'Demasiados mensajes, espera un minuto.' })
 
@@ -164,6 +183,40 @@ async function revisarLimite({ rol, sujeto, auth }) {
     const e = await r.json()
     return !!(e?.ilimitado || (Number(e?.usadas) <= Number(e?.limite) && Number(e?.usadas) > 0))
   } catch (_) { return false }
+}
+
+// Examen generado con IA para un curso del catálogo (solo administradores con sesión)
+async function generarExamen(req, res, b) {
+  if (!process.env.ANTHROPIC_API_KEY) return res.status(503).json({ error: 'Falta configurar ANTHROPIC_API_KEY en Vercel.' })
+  const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL
+  const anon = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
+  const auth = String(req.headers.authorization || '')
+  const ok = await fetch(`${url}/auth/v1/user`, { headers: { Authorization: auth, apikey: anon } }).then(r => r.ok).catch(() => false)
+  if (!ok) return res.status(401).json({ error: 'Tu sesión expiró. Vuelve a entrar al panel.' })
+  const n = Math.min(30, Math.max(3, Number(b.preguntas) || 10))
+  const esquema = { type: 'object', properties: { preguntas: { type: 'array', items: { type: 'object', properties: {
+    pregunta: { type: 'string' }, tipo: { type: 'string', enum: ['opcion_multiple', 'verdadero_falso'] },
+    opciones: { type: 'array', items: { type: 'string' }, description: '4 opciones para opción múltiple; vacío para verdadero/falso' },
+    correcta: { type: 'integer', description: 'Índice desde 0 de la opción correcta. En verdadero/falso: 0 = Verdadero, 1 = Falso' },
+  }, required: ['pregunta', 'tipo', 'correcta'] } } }, required: ['preguntas'] }
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({
+        model: process.env.CAMPUS_IA_MODELO || process.env.ASISTENTE_MODELO || 'claude-haiku-5-5', max_tokens: 6000,
+        system: 'Eres instructor certificador de Hablando con Datos (calidad automotriz e industrial en México). Escribes exámenes claros, sin ambigüedad, con ortografía impecable en español de México. No inventes requisitos normativos.',
+        tools: [{ name: 'examen', description: 'Entrega el examen.', input_schema: esquema }], tool_choice: { type: 'tool', name: 'examen' },
+        messages: [{ role: 'user', content: `Crea un examen de ${n} preguntas para el curso "${String(b.curso || '').slice(0, 200)}". Mezcla unas 80% de opción múltiple (4 opciones, una correcta, distractores creíbles) y 20% de verdadero/falso. Varía la posición de la respuesta correcta.${b.enfoque ? `\nEnfoque pedido: ${String(b.enfoque).slice(0, 500)}` : ''}${b.temario ? `\nTemario del curso:\n${String(b.temario).slice(0, 6000)}` : ''}` }],
+      }),
+    })
+    const d = await r.json()
+    if (!r.ok) return res.status(502).json({ error: d?.error?.message || 'La IA no respondió.' })
+    const uso = (d.content || []).find(x => x.type === 'tool_use')
+    const preguntas = (uso?.input?.preguntas || []).filter(p => p.pregunta && (p.tipo === 'verdadero_falso' || (p.opciones || []).length >= 2)).slice(0, n)
+      .map(p => ({ ...p, correcta: Math.max(0, Math.min(Number(p.correcta) || 0, p.tipo === 'verdadero_falso' ? 1 : (p.opciones.length - 1))) }))
+    return res.status(200).json({ preguntas })
+  } catch (e) { return res.status(500).json({ error: 'No se pudo generar el examen: ' + e.message }) }
 }
 
 function safeJSON(s) { try { return JSON.parse(s) } catch (_) { return {} } }

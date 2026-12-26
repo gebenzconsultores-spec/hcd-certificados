@@ -5,6 +5,7 @@ import { ModalInscripcion } from '../components/Inscripcion.jsx'
 import { cursoCampus, dinero, sesionEstudiante, misInscripciones, TIPO_LECCION, ESTADO_INSCRIPCION, guardarRef } from '../lib/campus'
 import { duracionTexto, fuenteVideo } from '../lib/autogestivos'
 import Presentacion from '../components/campus/Presentacion.jsx'
+import PortadaCurso from '../components/campus/PortadaCurso.jsx'
 import './campus.css'
 
 // Ficha pública del curso: temario, clases de muestra y compra.
@@ -53,6 +54,7 @@ export default function CampusCurso() {
   const enVenta = curso.precio !== null && curso.precio !== undefined
   const tieneAcceso = miInscripcion?.estado === 'pagado'
   const incluye = [
+    cuenta('presentacion') && `${cuenta('presentacion')} ${cuenta('presentacion') === 1 ? 'presentación narrada' : 'presentaciones narradas'} con juegos de repaso`,
     cuenta('video') && `${cuenta('video')} clases en video`,
     cuenta('archivo') && `${cuenta('archivo')} ${cuenta('archivo') === 1 ? 'manual descargable' : 'manuales descargables'}`,
     cuenta('lectura') && `${cuenta('lectura')} lecturas`,
@@ -70,7 +72,7 @@ export default function CampusCurso() {
           <div className="ficha-principal">
             <section className="ficha-hero">
               {curso.nivel && <span className="cr-chip">{curso.nivel}</span>}
-              <h1 className="cr-titulo" style={{ fontSize: 'clamp(32px,4.6vw,50px)', margin: '10px 0 0' }}>{curso.titulo}</h1>
+              <h1 className="cr-titulo ficha-h1" style={{ fontSize: curso.titulo.length > 60 ? 'clamp(26px,3.2vw,36px)' : curso.titulo.length > 34 ? 'clamp(28px,3.8vw,42px)' : 'clamp(32px,4.6vw,50px)', margin: '10px 0 0' }}>{curso.titulo}</h1>
               {curso.subtitulo && <p className="ficha-subtitulo">{curso.subtitulo}</p>}
               <div className="campus-meta" style={{ fontSize: 15 }}>
                 <span>{(curso.lecciones || []).length} lecciones</span>
@@ -82,14 +84,19 @@ export default function CampusCurso() {
             {curso.que_aprenderas?.length > 0 && (
               <section className="ficha-bloque cr-vidrio-fuerte">
                 <h2 className="cr-titulo ficha-h2">Lo que aprenderás</h2>
-                <ul className="ficha-aprender">{curso.que_aprenderas.map((t, i) => <li key={i}>{t}</li>)}</ul>
+                <ul className="ficha-aprender">{curso.que_aprenderas.slice(0, 6).map((t, i) => <li key={i}>{t}</li>)}</ul>
+                {curso.que_aprenderas.length > 6 && (
+                  <details className="ficha-mas"><summary>Ver {curso.que_aprenderas.length - 6} más</summary>
+                    <ul className="ficha-aprender">{curso.que_aprenderas.slice(6).map((t, i) => <li key={i}>{t}</li>)}</ul>
+                  </details>
+                )}
               </section>
             )}
 
             {curso.descripcion && (
               <section className="ficha-bloque">
                 <h2 className="cr-titulo ficha-h2">Sobre el curso</h2>
-                <p className="ficha-texto">{curso.descripcion}</p>
+                <TextoPlegable texto={curso.descripcion} />
               </section>
             )}
 
@@ -119,17 +126,15 @@ export default function CampusCurso() {
             </section>
 
             {(curso.dirigido_a || curso.requisitos) && (
-              <section className="ficha-bloque ficha-dos">
-                {curso.dirigido_a && <div><h2 className="cr-titulo ficha-h2">¿Para quién es?</h2><p className="ficha-texto">{curso.dirigido_a}</p></div>}
-                {curso.requisitos && <div><h2 className="cr-titulo ficha-h2">Requisitos</h2><p className="ficha-texto">{curso.requisitos}</p></div>}
+              <section className="ficha-bloque ficha-plegables">
+                {curso.dirigido_a && <details className="ficha-modulo cr-vidrio-fuerte"><summary><span>¿Para quién es?</span></summary><p className="ficha-texto">{curso.dirigido_a}</p></details>}
+                {curso.requisitos && <details className="ficha-modulo cr-vidrio-fuerte"><summary><span>Requisitos</span></summary><p className="ficha-texto">{curso.requisitos}</p></details>}
               </section>
             )}
           </div>
 
           <aside className="ficha-compra cr-vidrio-fuerte" aria-label="Inscripción">
-            <div className="ficha-portada" style={curso.imagen_url ? { backgroundImage: `url("${encodeURI(curso.imagen_url)}")` } : undefined}>
-              {!curso.imagen_url && <span aria-hidden="true">{curso.titulo}</span>}
-            </div>
+            <PortadaCurso curso={curso} nivel={false} />
             <div className="ficha-compra-cuerpo">
               <div className="ficha-precio">
                 {!enVenta ? <strong>Próximamente</strong> : Number(curso.precio) === 0 ? <strong>Gratis</strong> : <strong>{dinero(curso.precio)}</strong>}
@@ -151,6 +156,19 @@ export default function CampusCurso() {
       {inscribiendo && <ModalInscripcion curso={curso} onCerrar={() => setInscribiendo(false)} />}
       {muestra && <ModalMuestra leccion={muestra} onCerrar={() => setMuestra(null)} />}
     </PantallaCristal>
+  )
+}
+
+// Textos largos: se muestran los primeros renglones y el resto en "Leer más"
+function TextoPlegable({ texto }) {
+  const t = String(texto || '')
+  if (t.length <= 320) return <p className="ficha-texto">{t}</p>
+  const corte = t.lastIndexOf(' ', 300)
+  return (
+    <details className="ficha-leer">
+      <summary><p className="ficha-texto">{t.slice(0, corte)}… <span className="ficha-leer-mas">Leer más</span></p></summary>
+      <p className="ficha-texto">{t}</p>
+    </details>
   )
 }
 

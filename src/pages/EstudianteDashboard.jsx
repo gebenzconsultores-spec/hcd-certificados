@@ -417,7 +417,7 @@ export default function EstudianteDashboard() {
       <div style={{ textAlign: 'center', padding: '20px 0 10px', borderTop: '1px solid #f1f5f9', marginTop: 24 }}>
         <LinkTerminos />
       </div>
-      <LanzadorAsistente rol="estudiante" ctx={ctxAsistente} abajo={84} />
+      <LanzadorAsistente rol="estudiante" ctx={ctxAsistente} abajo={84} onBloqueado={() => setVerBeneficios(true)} />
     </div>
   )
 }
