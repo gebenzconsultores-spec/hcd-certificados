@@ -134,3 +134,11 @@
 .ficha-leer > summary { list-style: none; cursor: pointer; }
 .ficha-leer > summary::-webkit-details-marker { display: none; }
 .ficha-leer[open] > summary { display: none; }
+
+/* Portada del Campus en modo oscuro */
+:root[data-tema="oscuro"] .ch { background: radial-gradient(80% 120% at 100% 100%, rgba(179,38,58,.35), transparent 60%), linear-gradient(160deg, #24161b, #1a1114); border-color: rgba(255,255,255,.1); box-shadow: 0 30px 60px -36px rgba(0,0,0,.8); }
+:root[data-tema="oscuro"] .ch-h1, :root[data-tema="oscuro"] .ch-cifras dd { color: #fff; }
+:root[data-tema="oscuro"] .ch-h1 em { color: #f6d78b; background: linear-gradient(transparent 70%, rgba(179,38,58,.6) 70%); }
+:root[data-tema="oscuro"] .ch-p, :root[data-tema="oscuro"] .ch-cifras dt { color: #cbb9be; }
+:root[data-tema="oscuro"] .ch-chip { background: #fff; }
+:root[data-tema="oscuro"] .ch-arco { box-shadow: 0 0 0 18px rgba(255,255,255,.04); }

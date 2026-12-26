@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { resumenRuleta, premiosRuleta, girarRuleta, ligaRecomendacion, TIPO_PREMIO } from '../../lib/ruleta'
 import { asegurarCodigoReferido } from '../../lib/tokens'
+import { supabase } from '../../lib/supabase'
 import './interactivo.css'
 import './ruleta3d.css'
 
@@ -13,11 +14,14 @@ export default function Ruleta({ estudiante }) {
   const [abierta, setAbierta] = useState(false)
   const [codigo, setCodigo] = useState(estudiante.codigo_referido || '')
   const [copiado, setCopiado] = useState(false)
+  const [segundos, setSegundos] = useState(8)
   const vivo = useRef(true)
 
   async function cargar() {
-    const [r, p] = await Promise.all([resumenRuleta(estudiante.id), premiosRuleta()])
+    const [r, p, cfg] = await Promise.all([resumenRuleta(estudiante.id), premiosRuleta(),
+      supabase.from('ruleta_config').select('*').eq('id', 1).maybeSingle().then(x => x.data, () => null)])
     if (!vivo.current) return
+    if (cfg?.segundos_giro) setSegundos(Math.min(20, Math.max(3, Number(cfg.segundos_giro))))
     setRes(r); setPremios(p)
     if (r?.codigo_referido) setCodigo(r.codigo_referido)
   }
@@ -62,7 +66,7 @@ export default function Ruleta({ estudiante }) {
           <button type="button" className="cr-btn-sec" onClick={copiarLiga}>{copiado ? 'Liga copiada' : 'Copiar mi liga'}</button>
         </div>
       </div>
-      {abierta && <VentanaRuleta estudiante={estudiante} res={res} premios={premios} onCerrar={() => { setAbierta(false); cargar() }} onCambio={cargar} compartirWA={compartirWA} />}
+      {abierta && <VentanaRuleta segundos={segundos} estudiante={estudiante} res={res} premios={premios} onCerrar={() => { setAbierta(false); cargar() }} onCambio={cargar} compartirWA={compartirWA} />}
     </section>
   )
 }
@@ -94,7 +98,7 @@ function MisPremios({ premios }) {
 }
 
 // Ventana a pantalla completa con la ruleta 3D
-function VentanaRuleta({ estudiante, res, premios, onCerrar, onCambio, compartirWA }) {
+function VentanaRuleta({ segundos = 8, estudiante, res, premios, onCerrar, onCambio, compartirWA }) {
   const [saldo, setSaldo] = useState(res.saldo)
   const [angulo, setAngulo] = useState(0)
   const [girando, setGirando] = useState(false)
@@ -118,8 +122,9 @@ function VentanaRuleta({ estudiante, res, premios, onCerrar, onCambio, compartir
       const idx = Math.max(0, premios.findIndex(p => p.id === r.premio_id))
       const centro = idx * seg + seg / 2
       const reducir = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      setAngulo(a => a - (a % 360) + (reducir ? 360 : 360 * 7) + (360 - centro) + (Math.random() - 0.5) * seg * 0.5)
-      setTimeout(() => { setGirando(false); setGanado(r); setSaldo(r.saldo); onCambio() }, reducir ? 400 : 5600)
+      const vueltas = Math.max(5, Math.round(segundos * 1.4))
+      setAngulo(a => a - (a % 360) + (reducir ? 360 : 360 * vueltas) + (360 - centro) + (Math.random() - 0.5) * seg * 0.5)
+      setTimeout(() => { setGirando(false); setGanado(r); setSaldo(r.saldo); onCambio() }, reducir ? 400 : segundos * 1000 + 250)
     } catch (e) { setGirando(false); setError(e.message) }
   }
 
@@ -131,7 +136,7 @@ function VentanaRuleta({ estudiante, res, premios, onCerrar, onCambio, compartir
         <button ref={cerrarRef} type="button" className="r3-cerrar" onClick={onCerrar} disabled={girando} aria-label="Cerrar la ruleta">✕</button>
       </header>
       <div className="r3-escenario">
-        <Rueda premios={premios} angulo={angulo} girando={girando} />
+        <Rueda premios={premios} angulo={angulo} girando={girando} segundos={segundos} />
       </div>
       <div className="r3-panel" aria-live="polite">
         {ganado ? (
@@ -154,7 +159,7 @@ function VentanaRuleta({ estudiante, res, premios, onCerrar, onCambio, compartir
 }
 
 // Ruleta con volumen: disco inclinado, canto metálico, foquitos y centro con el logo
-export function Rueda({ premios, angulo = 0, girando = false, mini = false }) {
+export function Rueda({ premios, angulo = 0, girando = false, mini = false, segundos = 8 }) {
   const n = premios.length, seg = 360 / n
   const focos = Array.from({ length: mini ? 12 : 24 })
   return (
@@ -162,7 +167,7 @@ export function Rueda({ premios, angulo = 0, girando = false, mini = false }) {
       <span className="r3-flecha" aria-hidden="true" />
       <div className="r3-inclina">
         <span className="r3-canto" aria-hidden="true" />
-        <div className="r3-disco" style={{ transform: `rotate(${angulo}deg)` }}>
+        <div className="r3-disco" style={{ transform: `rotate(${angulo}deg)`, transitionDuration: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? '.3s' : `${segundos}s` }}>
           <svg viewBox="-110 -110 220 220" role="img" aria-label={`Ruleta con ${n} premios`}>
             <defs>
               <radialGradient id="r3-luz" cx="35%" cy="30%" r="80%"><stop offset="0" stopColor="#fff" stopOpacity=".32" /><stop offset=".55" stopColor="#fff" stopOpacity="0" /><stop offset="1" stopColor="#000" stopOpacity=".28" /></radialGradient>

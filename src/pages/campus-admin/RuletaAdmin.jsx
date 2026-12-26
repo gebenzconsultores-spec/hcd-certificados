@@ -27,7 +27,7 @@ export default function RuletaAdmin() {
   useEffect(() => { cargar() }, [])
 
   async function guardarCfg() {
-    const { error: e } = await supabase.from('ruleta_config').update({ activa: !!cfg.activa, fichas_por_leccion: Number(cfg.fichas_por_leccion) || 1, costo_giro: Number(cfg.costo_giro) || 1, mensaje: cfg.mensaje || null, updated_at: new Date().toISOString() }).eq('id', 1)
+    const { error: e } = await supabase.from('ruleta_config').update({ activa: !!cfg.activa, fichas_por_leccion: Number(cfg.fichas_por_leccion) || 1, costo_giro: Number(cfg.costo_giro) || 1, mensaje: cfg.mensaje || null, updated_at: new Date().toISOString(), ...('segundos_giro' in cfg ? { segundos_giro: Math.min(20, Math.max(3, Number(cfg.segundos_giro) || 8)) } : {}) }).eq('id', 1)
     if (e) { alert('No se pudo guardar: ' + e.message); return }
     setAviso('Reglas guardadas'); setTimeout(() => setAviso(''), 2000)
   }
@@ -72,6 +72,9 @@ export default function RuletaAdmin() {
           <label className="aa-check"><input type="checkbox" checked={!!cfg.activa} onChange={e => setCfg(c => ({ ...c, activa: e.target.checked }))} /> Ruleta activa en el portal del alumno</label>
           <div className="aa-campo"><label className="cr-label" htmlFor="rl-fl">Fichas por lección terminada a tiempo</label><input id="rl-fl" className="cr-campo" type="number" min="0" value={cfg.fichas_por_leccion ?? 1} onChange={e => setCfg(c => ({ ...c, fichas_por_leccion: e.target.value }))} /></div>
           <div className="aa-campo"><label className="cr-label" htmlFor="rl-cg">Fichas por giro</label><input id="rl-cg" className="cr-campo" type="number" min="1" value={cfg.costo_giro ?? 3} onChange={e => setCfg(c => ({ ...c, costo_giro: e.target.value }))} /></div>
+          <div className="aa-campo"><label className="cr-label" htmlFor="rl-sg">Duración del giro (segundos, 3 a 20)</label>
+            {'segundos_giro' in cfg ? <input id="rl-sg" className="cr-campo" type="number" min="3" max="20" value={cfg.segundos_giro ?? 8} onChange={e => setCfg(c => ({ ...c, segundos_giro: e.target.value }))} />
+              : <span className="cr-suave" style={{ fontSize: 13 }}>Ejecuta sql_campus_fase6.sql para poder cambiarla (hoy: 8 s).</span>}</div>
           <div className="aa-campo aa-ancho"><label className="cr-label" htmlFor="rl-ms">Mensaje para el alumno</label><textarea id="rl-ms" className="cr-campo aa-area" rows={2} value={cfg.mensaje || ''} onChange={e => setCfg(c => ({ ...c, mensaje: e.target.value }))} /></div>
           <p className="cr-suave aa-ancho" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>El plazo para ganar fichas se define en cada curso ("Días para terminar", contados desde el pago). Un premio se puede cobrar cuando el alumno terminó un curso dentro de su plazo y alguien a quien recomendó compró un curso después de que ganó el premio.</p>
         </div>
