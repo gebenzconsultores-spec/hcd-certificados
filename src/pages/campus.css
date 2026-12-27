@@ -112,7 +112,7 @@
 @media (max-width: 860px) {
   .ch { grid-template-columns: 1fr; padding-bottom: 0; border-radius: 28px; }
   .ch-texto { padding-bottom: 0; }
-  .ch-visual { min-height: 0; margin: 0 -8px; order: -1; max-height: 260px; overflow: hidden; }
+  .ch-visual { min-height: 0; margin: 0 -8px; order: -1; max-height: 260px; overflow: hidden; border-radius: 22px; }
   .ch-visual img { width: 100%; margin-left: 0; }
   .ch { padding-top: 14px; }
   .ch-texto { padding-bottom: 24px; }

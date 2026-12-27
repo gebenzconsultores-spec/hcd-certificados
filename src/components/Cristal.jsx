@@ -47,7 +47,7 @@ export function BotonTema({ tema, alternar }) {
 export function Marca({ subtitulo, href = '/' }) {
   return (
     <a href={href} className="cr-marca">
-      <span className="cr-marca-icono" aria-hidden="true" />
+      <span className="cr-marca-icono" aria-hidden="true"><img src="/marca/logo-hcd-marca.webp" alt="" width="26" height="26" /></span>
       <span style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.15 }}>
         <span>Hablando con Datos</span>
         {subtitulo && <span className="cr-suave" style={{ fontSize: 12, fontWeight: 500 }}>{subtitulo}</span>}

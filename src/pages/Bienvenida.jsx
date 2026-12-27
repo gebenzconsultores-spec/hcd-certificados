@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { PantallaCristal } from '../components/Cristal.jsx'
+import './campus.css'
 
 const OPCIONES = [
   {
@@ -62,21 +63,33 @@ export default function Bienvenida() {
           </button>
         )}
 
-        <section className="cr-vidrio" style={{ padding: 'clamp(24px,4vw,40px)', display: 'flex', flexWrap: 'wrap', gap: '18px 40px', alignItems: 'flex-end', justifyContent: 'space-between' }}>
-          <div style={{ flex: '1 1 420px', minWidth: 0 }}>
-            <h1 className="cr-titulo" style={{ fontSize: 'clamp(34px,5vw,54px)', margin: 0, maxWidth: '16ch' }}>Capacitación y certificación profesional</h1>
-            <p className="cr-suave" style={{ fontSize: 17, lineHeight: 1.55, margin: '14px 0 0', maxWidth: 560 }}>
-              Cursos, constancias verificables con QR, exámenes en línea y un asistente que hace por ti el trabajo manual.
-            </p>
+        <section className="ch" aria-labelledby="bv-titulo">
+          <div className="ch-texto">
+            <span className="ch-chip"><img src="/marca/logo-hcd-marca.webp" alt="" width="20" height="20" />Hablando con Datos</span>
+            <h1 id="bv-titulo" className="ch-h1">Capacitación y certificación <em>profesional</em></h1>
+            <p className="ch-p">Cursos presenciales y en línea, constancias verificables con QR, exámenes en línea y un asistente que hace por ti el trabajo manual.</p>
+            <div className="ch-acciones">
+              <a href="/campus" className="cr-btn ch-btn">Ver el Campus</a>
+              <a href="#bv-entrar" className="cr-btn-sec ch-btn">Entrar a mi portal</a>
+            </div>
+            <dl className="ch-cifras">
+              <div><dt>Constancias</dt><dd>QR</dd></div>
+              <div><dt>Asistente</dt><dd>IA</dd></div>
+              <div><dt>Campus</dt><dd>24/7</dd></div>
+            </dl>
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-            <span className="cr-chip">Verificación por QR</span>
-            <span className="cr-chip">Asistente HCD</span>
-            <span className="cr-chip">Cursos en video</span>
+          <div className="ch-visual" aria-hidden="true">
+            <span className="ch-arco" />
+            <span className="ch-anillo" />
+            <picture>
+              <source media="(max-width: 700px)" srcSet="/marca/equipo-hcd-movil.webp" />
+              <img src="/marca/equipo-hcd.webp" alt="" width="1344" height="756" fetchpriority="high" />
+            </picture>
+            <span className="ch-sello"><strong>Puebla, México</strong>consultoría y capacitación</span>
           </div>
         </section>
 
-        <nav aria-label="Elige cómo entrar" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
+        <nav id="bv-entrar" aria-label="Elige cómo entrar" style={{ scrollMarginTop: 90, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 16 }}>
           {OPCIONES.map(o => (
             <a key={o.id} href={o.ruta} className="cr-vidrio-fuerte bienv-opcion" style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 12, borderRadius: 32, textDecoration: 'none', color: 'var(--cr-ink)' }}>
               <h2 className="cr-titulo" style={{ fontSize: 26, margin: 0 }}>{o.titulo}</h2>
