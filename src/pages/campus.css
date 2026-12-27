@@ -142,3 +142,13 @@
 :root[data-tema="oscuro"] .ch-p, :root[data-tema="oscuro"] .ch-cifras dt { color: #cbb9be; }
 :root[data-tema="oscuro"] .ch-chip { background: #fff; }
 :root[data-tema="oscuro"] .ch-arco { box-shadow: 0 0 0 18px rgba(255,255,255,.04); }
+
+/* Pie de la página de inicio: WhatsApp y correo */
+.bv-pie { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; font-size: 13px; padding-bottom: 8px; }
+.bv-wa { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 22px; border-radius: 999px; background: #1fa855; color: #fff; font: 700 15px 'Inter', sans-serif; text-decoration: none;
+  box-shadow: 0 12px 24px -14px rgba(31,168,85,.9); transition: transform .15s ease, background-color .15s ease; }
+.bv-wa:hover { background: #178a45; transform: translateY(-1px); }
+.bv-wa:focus-visible, .bv-correo:focus-visible { outline: 3px solid rgba(139,26,26,.4); outline-offset: 3px; }
+.bv-correo { color: var(--cr-guinda); font-weight: 600; font-size: 14px; text-decoration: none; }
+.bv-correo:hover { text-decoration: underline; }
+:root[data-tema="oscuro"] .bv-correo { color: #f6d78b; }
