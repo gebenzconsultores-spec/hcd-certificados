@@ -142,6 +142,7 @@ export default async function handler(req, res) {
 
   const cuerpo0 = typeof req.body === 'string' ? safeJSON(req.body) : (req.body || {})
   if (cuerpo0.accion === 'generar_examen') return generarExamen(req, res, cuerpo0)
+  if (cuerpo0.accion === 'ruta' || cuerpo0.accion === 'vacante') return herramientaEmpresa(req, res, cuerpo0)
 
   const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'anon'
   if (excedeLimite(ip)) return res.status(429).json({ error: 'Demasiados mensajes, espera un minuto.' })
@@ -183,6 +184,62 @@ async function revisarLimite({ rol, sujeto, auth }) {
     const e = await r.json()
     return !!(e?.ilimitado || (Number(e?.usadas) <= Number(e?.limite) && Number(e?.usadas) > 0))
   } catch (_) { return false }
+}
+
+// ── Herramientas con IA del portal de empresa (cuentan contra su acceso al Asistente) ──
+async function llamarClaudeJSON({ sistema, pedido, esquema, nombre, max = 4000 }) {
+  const r = await fetch('https://api.anthropic.com/v1/messages', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': process.env.ANTHROPIC_API_KEY, 'anthropic-version': '2023-06-01' },
+    body: JSON.stringify({ model: process.env.CAMPUS_IA_MODELO || process.env.ASISTENTE_MODELO || 'claude-haiku-5-5', max_tokens: max, system: sistema,
+      tools: [{ name: nombre, description: 'Entrega el resultado.', input_schema: esquema }], tool_choice: { type: 'tool', name: nombre },
+      messages: [{ role: 'user', content: pedido }] }),
+  })
+  const d = await r.json()
+  if (!r.ok) throw new Error(d?.error?.message || 'La IA no respondió')
+  return (d.content || []).find(x => x.type === 'tool_use')?.input || null
+}
+
+const SISTEMA_HCD = 'Eres consultor senior de Hablando con Datos (HCD), consultoría mexicana en sistemas de gestión y calidad industrial (IATF 16949, ISO 9001, VDA 6.3, Core Tools, ISO 14001, ISO 45001, TISAX, ISO 50001). Respondes en español de México, claro y práctico, con ortografía impecable. No inventes requisitos normativos.'
+
+async function herramientaEmpresa(req, res, b) {
+  if (!process.env.ANTHROPIC_API_KEY) return res.status(200).json({ modo: 'prueba' })
+  const permitido = await revisarLimite({ rol: 'empresa', sujeto: b.sujeto })
+  if (!permitido) return res.status(200).json({ bloqueado: true })
+  try {
+    if (b.accion === 'ruta') {
+      const r = b.respuestas || {}
+      const catalogo = (Array.isArray(b.catalogo) ? b.catalogo : []).slice(0, 120).map(c => `- ${String(c.nombre).slice(0, 90)}${c.origen === 'campus' ? ' (Campus en línea)' : ''}`).join('\n')
+      const esquema = { type: 'object', properties: {
+        resumen: { type: 'string', description: '2-3 oraciones: qué logra la ruta' },
+        fases: { type: 'array', items: { type: 'object', properties: {
+          nombre: { type: 'string' }, periodo: { type: 'string', description: 'Ej. Mes 1-2' }, objetivo: { type: 'string' },
+          cursos: { type: 'array', items: { type: 'object', properties: {
+            curso: { type: 'string', description: 'Usa el nombre EXACTO del catálogo si existe' }, origen: { type: 'string', enum: ['catalogo', 'campus', 'nuevo'] },
+            para: { type: 'array', items: { type: 'string' }, description: 'Áreas o puestos' }, por_que: { type: 'string' }, horas: { type: 'integer' } },
+            required: ['curso', 'origen', 'para', 'por_que'] } } }, required: ['nombre', 'periodo', 'objetivo', 'cursos'] } },
+        indicadores: { type: 'array', items: { type: 'string' }, description: '3-4 indicadores para medir el avance' },
+      }, required: ['resumen', 'fases', 'indicadores'] }
+      const pedido = `Arma una ruta de capacitación por etapas para esta empresa:
+- Giro: ${r.giro || 'no indicado'}
+- Normas o clientes que la auditan: ${(r.normas || []).join(', ') || 'no indicado'}
+- Objetivos: ${(r.objetivos || []).join(', ') || 'no indicado'}
+- Áreas: ${(r.areas || []).join(', ') || 'no indicado'} · Personas: ${r.personas || 'no indicado'}
+- Horizonte: ${r.horizonte || '6 meses'} · Modalidad preferida: ${r.modalidad || 'indistinta'}
+- Notas del cliente: ${String(r.notas || '').slice(0, 800) || 'ninguna'}
+Catálogo de HCD (prefiere estos cursos; marca origen "campus" si es del Campus en línea; si hace falta algo que no está, usa origen "nuevo"):
+${catalogo || '(sin catálogo)'}
+Entre 3 y 5 fases, de lo básico a lo avanzado, y no más de 12 cursos en total.`
+      const out = await llamarClaudeJSON({ sistema: SISTEMA_HCD, pedido, esquema, nombre: 'ruta_capacitacion', max: 4000 })
+      return res.status(200).json({ ruta: out })
+    }
+    const esquema = { type: 'object', properties: { titulo: { type: 'string' }, descripcion: { type: 'string', description: 'Responsabilidades y objetivo del puesto, 80-140 palabras' },
+      requisitos: { type: 'string', description: 'Viñetas con "• ", escolaridad, experiencia, conocimientos y certificaciones' } }, required: ['titulo', 'descripcion', 'requisitos'] }
+    const v = b.vacante || {}
+    const out = await llamarClaudeJSON({ sistema: SISTEMA_HCD + ' Redactas vacantes atractivas y profesionales para industria en México; lenguaje incluyente y sin discriminar por edad, sexo o estado civil.', esquema, nombre: 'vacante', max: 1500,
+      pedido: `Redacta la vacante. Puesto: ${String(v.titulo || '').slice(0, 120)}. Ubicación: ${String(v.ubicacion || '').slice(0, 120)}. Jornada: ${v.jornada || ''}. Empresa: ${String(v.empresa || '').slice(0, 120)}. Notas del reclutador: ${String(v.notas || '').slice(0, 800)}` })
+    return res.status(200).json({ vacante: out })
+  } catch (e) { return res.status(500).json({ error: e.message }) }
 }
 
 // Examen generado con IA para un curso del catálogo (solo administradores con sesión)

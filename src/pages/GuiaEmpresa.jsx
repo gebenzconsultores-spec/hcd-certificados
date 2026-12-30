@@ -48,7 +48,7 @@ const TEMAS = [
     ],
   },
   {
-    id: 'renta', icon: '💳', titulo: 'Renta de plataforma', tab: 'renta',
+    id: 'renta', icon: '💳', titulo: 'Mi plan', tab: 'renta',
     resumen: 'Información sobre rentar la plataforma HCD Certificados para uso interno de tu empresa.',
     pasos: [
       'Consulta los planes disponibles de renta de plataforma.',
@@ -64,12 +64,12 @@ const TEMAS = [
     ],
   },
   {
-    id: 'cotizaciones', icon: '💼', titulo: 'Mis cotizaciones', tab: 'cotizaciones',
-    resumen: 'Consulta y da seguimiento a todas tus cotizaciones generadas.',
+    id: 'cotizaciones', icon: '💼', titulo: 'Cotizaciones', tab: 'cotizaciones',
+    resumen: 'Pide tu cotización platicando con el Asistente HCD y síguela hasta confirmarla.',
     pasos: [
-      'Aquí aparece el historial completo de cotizaciones que has solicitado.',
-      'Puedes subir tu comprobante de pago directamente sobre la cotización correspondiente.',
-      'Revisa el estatus de cada una: enviada, pagada o vencida.',
+      'Da clic en "Pedir cotización" y dile al asistente qué curso, para cuántas personas y cuándo. Él arma la solicitud y se la envía a HCD.',
+      'Verás cada solicitud avanzar: Solicitud enviada → Cotización lista → Confirmada.',
+      'Cuando esté lista, confírmala con un clic (puedes adjuntar tu orden de compra en PDF si tu empresa la usa) o pide un ajuste.',
     ],
   },
   {
@@ -82,18 +82,16 @@ const TEMAS = [
     ],
   },
   {
-    id: 'puestos', icon: '📊', titulo: 'Puestos y capacitación', tab: 'puestos',
-    resumen: 'Define tu organigrama, diagnostica necesidades de capacitación por puesto y arma tu ruta de capacitación.',
+    id: 'ruta', icon: '🧭', titulo: 'Ruta de capacitación (IA)', tab: 'ruta',
+    resumen: 'El Asistente HCD te arma un plan de capacitación por etapas según tu industria, tus clientes y tus puestos.',
     pasos: [
-      'En "Puestos": da de alta cada puesto con su área, nivel y conocimientos requeridos (a mano o importando un Excel).',
-      'En "Diagnóstico": el sistema te sugiere cursos según el área del puesto (Operaciones, Calidad, RH, etc.). Da clic en una sugerencia para activarla como requisito, o en la "×" de la burbuja para quitarla si no aplica a tu operación — puedes restaurarlas después con el link "↺ Restaurar".',
-      'Agrega tus propios requisitos con el campo de texto libre o importando tu propio Excel de cursos requeridos.',
-      'Marca qué empleados ya están capacitados en cada requisito para ver el avance real de tu equipo.',
-      'En "Organigrama" y "Ruta de capacitación" visualizas la jerarquía y el plan de formación completo, exportable en PDF.',
+      'Responde las preguntas: giro de tu empresa, normas o clientes que te auditan, tu objetivo, las áreas y cuántas personas.',
+      'Da clic en "Armar mi ruta": la IA propone etapas con cursos del catálogo de HCD y del Campus en línea, para qué puestos y por qué.',
+      'Imprímela o guárdala en PDF, guárdala en tu portal y, si te convence, pide la cotización de toda la ruta con un clic.',
     ],
   },
   {
-    id: 'bolsa', icon: '👔', titulo: 'Bolsa de trabajo', tab: 'bolsa',
+    id: 'bolsa', icon: '👔', titulo: 'Vacantes', tab: 'bolsa',
     resumen: 'Publica vacantes internas y recibe postulaciones de alumnos certificados por HCD.',
     pasos: [
       'Da clic en "+ Nueva vacante" y describe el puesto, requisitos y ubicación.',
@@ -102,7 +100,7 @@ const TEMAS = [
     ],
   },
   {
-    id: 'candidatos', icon: '🧑‍💼', titulo: 'Pool de candidatos', tab: 'candidatos',
+    id: 'candidatos', icon: '🧑‍💼', titulo: 'Candidatos', tab: 'candidatos',
     resumen: 'Consulta el perfil de candidatos que HCD ha promovido para procesos de reclutamiento.',
     pasos: [
       'Explora los perfiles: incluyen resumen profesional, habilidades, experiencia, CV y LinkedIn (cuando el candidato lo compartió).',

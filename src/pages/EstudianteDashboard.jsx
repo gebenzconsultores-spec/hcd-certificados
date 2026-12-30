@@ -170,7 +170,7 @@ export default function EstudianteDashboard() {
       <div className="cr-header" style={{ padding: '0 clamp(14px,4vw,32px)' }}>
         <div style={{ maxWidth: 1080, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 64, gap: 12, flexWrap: 'wrap', padding: '8px 0' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <span className="cr-marca-icono" aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 10 }} />
+            <span className="cr-marca-icono" aria-hidden="true" style={{ width: 36, height: 36, borderRadius: 11 }}><img src="/marca/logo-hcd-marca.webp" alt="" width="24" height="24" /></span>
             <span style={{ color: 'var(--cr-ink)', fontFamily: 'var(--cr-titulo)', fontWeight: 800, fontSize: 15 }}>Hablando con Datos</span>
             <span style={{ color: '#d1d5db' }}>|</span>
             <span style={{ color: '#1e293b', fontWeight: 600, fontSize: 14 }}>{estudiante.nombre}</span>

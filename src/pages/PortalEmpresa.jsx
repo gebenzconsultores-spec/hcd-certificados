@@ -9,8 +9,10 @@ import ConsultoriaEmpresa from './ConsultoriaEmpresa.jsx'
 import PromocionesEmpresa from './PromocionesEmpresa.jsx'
 import RentaEmpresa from './RentaEmpresa.jsx'
 import { LinkTerminos } from './TerminosPrivacidad.jsx'
-import PuestosEmpresa from './PuestosEmpresa.jsx'
 import GuiaEmpresa from './GuiaEmpresa.jsx'
+import { NavEmpresa, CabeceraEmpresa, tituloSeccion } from './empresa/NavEmpresa.jsx'
+import RutaIA from './empresa/RutaIA.jsx'
+import CotizacionesEmpresa from './empresa/CotizacionesEmpresa.jsx'
 import Asistente, { LanzadorAsistente } from '../asistente/Asistente.jsx'
 
 // Pide al Asistente HCD que tome los datos de una cotización (reemplaza al cotizador público)
@@ -24,6 +26,7 @@ export function EmpresaDashboard() {
   const navigate = useNavigate()
   const [empresa, setEmpresa] = useState(null)
   const [tab, setTab] = useState('asistente')
+  const [menuAbierto, setMenuAbierto] = useState(false)
   const [pedidoAsistente, setPedidoAsistente] = useState(null)
   const [empleados, setEmpleados] = useState([])
   const [cursos, setCursos] = useState([])
@@ -152,23 +155,6 @@ export function EmpresaDashboard() {
 
   const ctxAsistente = { empresa, irA: setTab, alCambiarDatos: () => cargar(empresa) }
 
-  const TABS = [
-    { id: 'asistente', label: '✨ Asistente HCD' },
-    { id: 'guia', label: '❓ Guía' },
-    { id: 'resumen', label: '📊 Resumen' },
-    { id: 'empleados', label: '👥 Empleados' },
-    { id: 'cursos', label: '📚 Catálogo de cursos' },
-    { id: 'asignaciones', label: '📋 Asignaciones' },
-    
-    { id: 'promociones', label: '🏷️ Promociones' },
-    { id: 'renta', label: '💳 Renta de plataforma' },
-    { id: 'consultoria', label: '🧩 Consultoría y auditoría' },
-    { id: 'cotizaciones', label: '💼 Mis cotizaciones' },
-    { id: 'auditoria', label: '📦 Constancias y auditoría' },
-    { id: 'puestos', label: '📊 Puestos y capacitación' },
-    { id: 'bolsa', label: '👔 Bolsa de trabajo' },
-    { id: 'candidatos', label: '🧑‍💼 Pool de candidatos' },
-  ]
 
   return (
     <div className="cr-fondo cr-claro">
@@ -177,34 +163,11 @@ export function EmpresaDashboard() {
         <svg width="20" height="20" viewBox="0 0 32 32" fill="#fff"><path d="M16 .396C7.164.396 0 7.56 0 16.396c0 2.885.755 5.598 2.078 7.946L.06 32l7.86-2.06A15.9 15.9 0 0016 32.396c8.836 0 16-7.164 16-16S24.836.396 16 .396zm0 29.2a13.2 13.2 0 01-6.72-1.84l-.48-.286-4.664 1.223 1.244-4.544-.313-.468A13.15 13.15 0 012.8 16.396C2.8 9.11 8.714 3.196 16 3.196S29.2 9.11 29.2 16.396 23.286 29.596 16 29.596zm7.24-9.87c-.397-.198-2.35-1.16-2.714-1.292-.364-.132-.63-.198-.895.199-.264.396-1.026 1.292-1.258 1.556-.232.264-.463.297-.86.099-.397-.198-1.676-.617-3.193-1.97-1.18-1.052-1.977-2.352-2.21-2.749-.231-.396-.025-.61.174-.807.179-.178.397-.463.596-.694.199-.232.264-.397.397-.661.132-.264.066-.496-.033-.694-.099-.198-.895-2.157-1.226-2.952-.323-.775-.65-.67-.895-.683l-.762-.013c-.264 0-.694.099-1.058.496-.364.397-1.39 1.359-1.39 3.317s1.423 3.849 1.622 4.113c.198.264 2.801 4.278 6.786 5.999.949.409 1.689.653 2.266.836.952.302 1.818.26 2.503.158.763-.114 2.35-.961 2.682-1.889.33-.928.33-1.723.231-1.889-.099-.165-.363-.264-.76-.462z"/></svg>
         Soporte
       </a>
-      {/* Header */}
-      <div className="cr-header" style={{ padding: '0 clamp(14px,4vw,32px)' }}>
-        <div style={{ maxWidth: 1180, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 64, gap: 12, flexWrap: 'wrap', padding: '8px 0' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-            <span className="cr-marca-icono" aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 10 }} />
-            <span style={{ color: 'var(--cr-ink)', fontFamily: 'var(--cr-titulo)', fontWeight: 800, fontSize: 15 }}>Hablando con Datos</span>
-            <span style={{ color: '#d1d5db' }}>|</span>
-            <span style={{ color: '#1e293b', fontWeight: 600, fontSize: 14 }}>{empresa.nombre}</span>
-            {empresa.id_empresa && <code style={{ background: '#f9f0f0', color: '#8B1A1A', padding: '2px 8px', borderRadius: 4, fontSize: 11 }}>{empresa.id_empresa}</code>}
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button onClick={() => setTab('guia')} style={{ background: '#fff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '7px 14px', fontSize: 13, color: '#1d4ed8', cursor: 'pointer', fontWeight: 600 }}>
-              ❓ Guía
-            </button>
-            <button onClick={() => setModalEval(true)} style={{ background: '#fff', border: '1px solid #fde047', borderRadius: 8, padding: '7px 14px', fontSize: 13, color: '#a16207', cursor: 'pointer', fontWeight: 600 }}>
-              ⭐ Evaluar HCD
-            </button>
-            <button onClick={() => setModalPassword(true)} style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 8, padding: '7px 14px', fontSize: 13, color: '#8B1A1A', cursor: 'pointer', fontWeight: 600 }}>
-              🔑 Mi contraseña
-            </button>
-            <button onClick={salir} style={{ background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '7px 16px', fontSize: 13, color: '#475569', cursor: 'pointer' }}>
-              Cerrar sesión
-            </button>
-          </div>
-        </div>
-      </div>
+      <CabeceraEmpresa empresa={empresa} onMenu={() => setMenuAbierto(true)} onPassword={() => setModalPassword(true)} onEvaluar={() => setModalEval(true)} onSalir={salir} />
 
-      <div className="cr-legado" style={{ maxWidth: 1180, margin: '0 auto', padding: 'clamp(16px,4vw,28px) clamp(14px,4vw,24px)' }}>
+      <div className={`em-cuerpo em${soloLectura ? ' em-solo' : ''}`}>
+        {!soloLectura && <NavEmpresa tab={tab} onCambiar={t => { setTab(t); window.scrollTo({ top: 0, behavior: 'smooth' }) }} abierto={menuAbierto} onCerrar={() => setMenuAbierto(false)} />}
+        <main className="em-contenido cr-legado">
 
         {/* Banner de prueba */}
         {empresa.tipo_acceso === 'invitado' && diasRestantes !== null && !empresa.exento_pago && (
@@ -226,9 +189,11 @@ export function EmpresaDashboard() {
           </div>
         )}
 
-        <div style={{ marginBottom: 24 }}>
-          <h1 className="cr-titulo" style={{ fontSize: 'clamp(28px,4vw,36px)' }}>Portal de gestión</h1>
-          <p className="cr-suave" style={{ fontSize: 14, marginTop: 6 }}>Administra la capacitación de tu personal o pídeselo al Asistente HCD.</p>
+        <div className="em-titulo">
+          <div>
+            <h1>{soloLectura ? 'Portal de empresa' : tituloSeccion(tab)}</h1>
+            {tab === 'asistente' && !soloLectura && <p>Pídele lo que harías a mano: cargar empleados, descargar constancias, cotizar, armar una ruta de capacitación.</p>}
+          </div>
         </div>
 
         {/* Si prueba vencida, solo mostrar cotizador */}
@@ -256,16 +221,7 @@ export function EmpresaDashboard() {
           </div>
         ) : (
           <>
-            {/* Tabs (pastillas que se acomodan solas, sin barra de scroll) */}
-            <div className="cr-nav" role="tablist" aria-label="Secciones del portal" style={{ marginBottom: 24 }}>
-              {TABS.map(t => (
-                <button key={t.id} type="button" role="tab" className="cr-nav-item" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
-                  {t.label}
-                </button>
-              ))}
-            </div>
-
-            <BannerConvocatoria empresa={empresa} />
+            {['asistente', 'resumen', 'cursos'].includes(tab) && <BannerConvocatoria empresa={empresa} />}
 
             {tab === 'asistente' && <Asistente key={pedidoAsistente?.n || 'base'} rol="empresa" ctx={ctxAsistente} mensajeInicial={pedidoAsistente?.texto} />}
             {tab === 'guia' && <GuiaEmpresa onIrATab={setTab} />}
@@ -273,10 +229,10 @@ export function EmpresaDashboard() {
             {tab === 'empleados' && <TabEmpleados empresa={empresa} empleados={empleados} recargar={() => cargar(empresa)} />}
             {tab === 'cursos' && <TabCursos empresa={empresa} cursos={cursos} microcursos={microcursos} empleados={empleados} recargar={() => cargar(empresa)} />}
             {tab === 'asignaciones' && <TabAsignaciones asignaciones={asignaciones} empleados={empleados} empresa={empresa} recargar={() => cargar(empresa)} />}
-            {tab === 'cotizaciones' && <TabCotizaciones empresa={empresa} empleados={empleados} recargar={() => cargar(empresa)} />}
+            {tab === 'cotizaciones' && <CotizacionesEmpresa empresa={empresa} irAsistente={texto => { setPedidoAsistente({ n: Date.now(), texto }); setTab('asistente') }} />}
             {tab === 'auditoria' && <AuditoriaEmpresa empresa={empresa} />}
             
-            {tab === 'puestos' && <PuestosEmpresa empresa={empresa} />}
+            {tab === 'ruta' && <RutaIA empresa={empresa} empleados={empleados} irACotizaciones={() => setTab('cotizaciones')} />}
             {tab === 'bolsa' && <BolsaTrabajo empresa={empresa} />}
             {tab === 'candidatos' && <PoolCandidatos empresa={empresa} />}
             {tab === 'consultoria' && <ConsultoriaEmpresa empresa={empresa} />}
@@ -312,6 +268,7 @@ export function EmpresaDashboard() {
       )}
           </>
         )}
+        </main>
       </div>
 
       {tab !== 'asistente' && !soloLectura && <LanzadorAsistente rol="empresa" ctx={ctxAsistente} abajo={84} />}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { consumirPregunta } from '../asistente/cuota.js'
 
 const JORNADAS = [
   ['tiempo_completo', 'Tiempo completo'],
@@ -130,6 +131,23 @@ function ModalVacante({ empresa, puestos, requisitos, editando, onClose, onDone 
   const [ubicacion, setUbicacion] = useState(editando?.ubicacion || '')
   const [jornada, setJornada] = useState(editando?.tipo_jornada || 'tiempo_completo')
   const [saving, setSaving] = useState(false)
+  const [publica, setPublica] = useState(editando ? !!editando.publica : true)
+  const [notas, setNotas] = useState('')
+  const [redactando, setRedactando] = useState(false)
+
+  // Redacta descripción y requisitos con IA a partir del puesto y unas notas
+  async function redactar() {
+    if (!titulo.trim()) { alert('Escribe primero el título del puesto.'); return }
+    setRedactando(true)
+    try {
+      const c = await consumirPregunta('empresa', { empresa }).catch(() => null)
+      if (c && c.permitido === false && !c.ilimitado) { alert('Redactar con IA es parte del plan con Asistente HCD. Pide la activación a tu asesor de HCD.'); return }
+      const r = await fetch('/api/asistente', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'vacante', sujeto: String(empresa.id), vacante: { titulo, ubicacion, jornada, empresa: empresa.nombre, notas } }) })
+      const j = await r.json().catch(() => ({}))
+      if (!j.vacante) { alert(j.bloqueado ? 'Redactar con IA es parte del plan con Asistente HCD.' : 'La IA no está disponible en este momento. Escribe la vacante a mano.'); return }
+      setDescripcion(j.vacante.descripcion || descripcion); setReqs(j.vacante.requisitos || reqs)
+    } finally { setRedactando(false) }
+  }
 
   // Al elegir un puesto del organigrama, prellenar descripción y requisitos
   function elegirPuesto(pid) {
@@ -149,7 +167,7 @@ function ModalVacante({ empresa, puestos, requisitos, editando, onClose, onDone 
       const payload = {
         empresa_id: empresa.id, puesto_id: puestoId || null, titulo: titulo.trim(),
         descripcion: descripcion.trim() || null, requisitos: reqs.trim() || null,
-        ubicacion: ubicacion.trim() || null, tipo_jornada: jornada
+        ubicacion: ubicacion.trim() || null, tipo_jornada: jornada, publica
       }
       if (editando) {
         const { error } = await supabase.from('vacantes').update(payload).eq('id', editando.id)
@@ -196,11 +214,23 @@ function ModalVacante({ empresa, puestos, requisitos, editando, onClose, onDone 
           </div>
         </div>
 
+        <div style={{ marginTop: 14, padding: 14, borderRadius: 14, background: 'linear-gradient(135deg,#fffaf3,#fff)', border: '1px solid #f1dcb4' }}>
+          <label style={{ ...lbl, marginTop: 0 }}>¿Qué buscas? (notas rápidas para la IA)</label>
+          <textarea value={notas} onChange={e => setNotas(e.target.value)} rows={2} placeholder="Ej. 3 años en línea de ensamble, manejo de AMEF y 8D, turno rotativo, buen trato con el personal." style={{ ...inp, resize: 'vertical' }} />
+          <button type="button" onClick={redactar} disabled={redactando} style={{ ...btnPrimary, marginTop: 8 }}>{redactando ? 'Redactando…' : '✦ Redactar con IA'}</button>
+          <span style={{ fontSize: 11, color: '#7a676d', marginLeft: 8 }}>Llena la descripción y los requisitos; tú los revisas.</span>
+        </div>
+
         <label style={lbl}>Descripción del puesto</label>
         <textarea value={descripcion} onChange={e => setDescripcion(e.target.value)} rows={4} placeholder="Responsabilidades, objetivos, a quién reporta…" style={{ ...inp, resize: 'vertical' }} />
 
         <label style={lbl}>Requisitos / conocimientos</label>
         <textarea value={reqs} onChange={e => setReqs(e.target.value)} rows={4} placeholder="Escolaridad, experiencia, certificaciones, habilidades…" style={{ ...inp, resize: 'vertical' }} />
+
+        <label style={{ display: 'flex', gap: 10, alignItems: 'flex-start', marginTop: 16, fontSize: 13, color: '#1e293b', cursor: 'pointer' }}>
+          <input type="checkbox" checked={publica} onChange={e => setPublica(e.target.checked)} style={{ marginTop: 2 }} />
+          <span><strong>Publicar en la bolsa de trabajo de HCD.</strong> La ven los alumnos y egresados con constancia de HCD, y te llegan sus postulaciones en "Candidatos".</span>
+        </label>
 
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 22 }}>
           <button onClick={onClose} style={btnGhost}>Cancelar</button>
