@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase, getEmpresas } from '../lib/supabase'
 import * as XLSX from 'xlsx'
+import { claveAdmin, clavesAdmin } from '../lib/sesion'
 
 // Descarga un arreglo de objetos como archivo .xlsx
 function exportarAExcel(filas, archivo, hoja = 'Datos') {
@@ -65,6 +66,8 @@ export default function Empresas() {
   // Al abrir el detalle, cargar todo el dashboard de la empresa
   async function verDetalle(empresa) {
     setDetalle(empresa)
+    // La contraseña protegida vive en claves_portal (solo administradores)
+    claveAdmin('empresas', empresa).then(c => setDetalle(d => d && d.id === empresa.id ? { ...d, portal_password: c } : d)).catch(() => {})
     setCargandoEmpleados(true)
     setEmpleadosEmpresa([]); setCotizacionesEmp([]); setCursosEmp([]); setEvaluacionEmp(null)
     try {
@@ -286,7 +289,8 @@ export default function Empresas() {
     : empresas.filter(e => (e.estatus || 'cliente_nuevo') === filtro)
   const nombreVendedor = clave => vendedores.find(v => v.clave === clave)?.nombre || clave || '—'
 
-  function descargarExcel() {
+  async function descargarExcel() {
+    const claves = await clavesAdmin('empresas', filtradas).catch(() => ({}))
     const filas = filtradas.map(e => ({
       'ID Empresa': e.id_empresa || '',
       'Nombre': e.nombre || '',
@@ -297,7 +301,7 @@ export default function Empresas() {
       'Estatus': e.estatus || '',
       'Vendedor (clave)': e.clave_vendedor || '',
       'Vendedor (nombre)': nombreVendedor(e.clave_vendedor),
-      'Contraseña portal': e.portal_password || '',
+      'Contraseña portal': claves[e.id] || '',
       'Exento de pago': e.exento_pago ? 'Sí' : 'No',
       'Activa': e.activo === false ? 'No' : 'Sí',
     }))

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { borrarPase } from '../lib/sesion'
 import { LinkTerminos } from './TerminosPrivacidad.jsx'
 import EvaluacionCursoForm from './EvaluacionCursoForm.jsx'
 import ModalCompartirLogro from './CompartirLogro.jsx'
@@ -105,6 +106,7 @@ export default function EstudianteDashboard() {
 
   function salir() {
     sessionStorage.removeItem('estudiante_portal')
+    borrarPase()
     navigate('/estudiante/acceso')
   }
 

@@ -1,0 +1,104 @@
+// Sesión de empresa y alumno validada en el servidor (/api/sesion).
+// El "pase" firmado vive solo en esta pestaña (sessionStorage) y se manda en las acciones que cuidan algo.
+import { supabase } from './supabase'
+
+const LLAVE_PASE = 'hcd_pase'
+export const MARCA_CLAVE = '••••' // así queda la columna portal_password cuando la contraseña ya está protegida
+
+export const obtenerPase = () => { try { return sessionStorage.getItem(LLAVE_PASE) || '' } catch (_) { return '' } }
+export const guardarPase = p => { try { p ? sessionStorage.setItem(LLAVE_PASE, p) : sessionStorage.removeItem(LLAVE_PASE) } catch (_) {} }
+export const borrarPase = () => guardarPase('')
+
+// Llama al servidor. Devuelve { sin_servidor: true } si la función no existe o no está configurada,
+// para que el portal use su método anterior mientras tanto.
+export async function servidor(accion, datos = {}) {
+  try {
+    const r = await fetch('/api/sesion', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...datos, accion, pase: obtenerPase() }),
+    })
+    if (r.status === 404 || r.status === 405) return { sin_servidor: true }
+    const j = await r.json().catch(() => null)
+    if (!j) return { sin_servidor: true }
+    if (r.status === 429) return { error: j.error || 'Demasiados intentos. Espera unos minutos.' }
+    return j
+  } catch (_) { return { sin_servidor: true } }
+}
+
+const sinClaveLocal = fila => { if (!fila) return fila; const { portal_password, ...resto } = fila; return { ...resto, tiene_clave: !!portal_password } }
+
+// ── Empresa ───────────────────────────────────────────────────────────────
+export async function entrarEmpresa(idEmpresa, clave) {
+  const r = await servidor('login_empresa', { id_empresa: idEmpresa, clave })
+  if (!r.sin_servidor) {
+    if (r.ok) guardarPase(r.pase)
+    return r
+  }
+  // Método anterior (solo mientras el servidor no esté configurado)
+  const { data: emp } = await supabase.from('empresas').select('*').eq('id_empresa', String(idEmpresa).toUpperCase().trim()).maybeSingle()
+  if (!emp) return { error: 'No existe una empresa con ese ID. Verifica que sea correcto (ej. EMP-0001).' }
+  const guardada = String(emp.portal_password || '').trim()
+  if (!guardada || guardada === MARCA_CLAVE || guardada !== String(clave).trim()) return { error: 'La contraseña es incorrecta. Verifica tus datos o contacta a soporte.' }
+  if (emp.activo === false) return { error: 'Esta cuenta está inactiva. Contacta a Hablando con Datos.' }
+  return { ok: true, perfil: sinClaveLocal(emp) }
+}
+
+// ── Alumno ────────────────────────────────────────────────────────────────
+// Respuestas posibles: { ok, perfil } · { crear_clave: true, nombre } · { error }
+export async function entrarAlumno(usuario, clave, nueva) {
+  const r = await servidor('login_alumno', { usuario, clave, nueva })
+  if (!r.sin_servidor) {
+    if (r.ok) guardarPase(r.pase)
+    return r
+  }
+  const valor = String(usuario).trim()
+  let part = null
+  if (valor.includes('@')) {
+    const { data } = await supabase.from('participantes').select('*')
+      .ilike('correo', valor.replace(/[%_\\]/g, '\\$&')).order('created_at', { ascending: true }).limit(1)
+    part = data && data[0]
+  } else {
+    const { data } = await supabase.from('participantes').select('*').eq('id_empleado', valor.toUpperCase()).maybeSingle()
+    part = data
+  }
+  if (!part) return { error: valor.includes('@') ? 'No encontramos una cuenta con ese correo.' : 'ID no encontrado. Si no recuerdas tu ID, solicítalo a Hablando con Datos.' }
+  if (part.portal_password) {
+    if (part.portal_password === MARCA_CLAVE) return { error: 'No pudimos validar tu contraseña en este momento. Intenta en unos minutos.' }
+    if (!clave) return { error: 'Escribe tu contraseña.' }
+    if (clave !== part.portal_password) return { error: 'Contraseña incorrecta.' }
+  }
+  return { ok: true, perfil: sinClaveLocal(part) }
+}
+
+export async function cambiarClave(actual, nueva, { tabla, id, guardadaLocal } = {}) {
+  const r = await servidor('cambiar_clave', { actual, nueva })
+  if (!r.sin_servidor) return r
+  if (guardadaLocal !== undefined && String(actual || '').trim() !== String(guardadaLocal || '').trim()) return { error: 'La contraseña actual no es correcta.' }
+  const { error } = await supabase.from(tabla).update({ portal_password: String(nueva).trim() }).eq('id', id)
+  return error ? { error: 'No se pudo cambiar: ' + error.message } : { ok: true }
+}
+
+// Contraseñas de los empleados de la empresa (para entregárselas). Devuelve { id: clave }.
+export async function clavesEmpleados(empleados = []) {
+  const r = await servidor('claves_empleados')
+  if (r.ok) return r.claves || {}
+  // Método anterior: la columna todavía trae la contraseña
+  return Object.fromEntries(empleados.map(e => [e.id, e.portal_password && e.portal_password !== MARCA_CLAVE ? e.portal_password : null]))
+}
+
+// Contraseñas para el panel de administración (sesión real de Supabase). Devuelve { id: clave }.
+export async function clavesAdmin(tabla, filas = []) {
+  const mapa = Object.fromEntries(filas.map(f => [f.id, f.portal_password && f.portal_password !== MARCA_CLAVE ? f.portal_password : null]))
+  const ids = filas.filter(f => f.portal_password === MARCA_CLAVE).map(f => f.id)
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await supabase.from('claves_portal').select('fila_id, clave').eq('tabla', tabla).in('fila_id', ids.slice(i, i + 150))
+    if (error) break
+    ;(data || []).forEach(c => { mapa[c.fila_id] = c.clave })
+  }
+  return mapa
+}
+
+export async function claveAdmin(tabla, fila) {
+  if (!fila) return null
+  return (await clavesAdmin(tabla, [fila]))[fila.id] || null
+}

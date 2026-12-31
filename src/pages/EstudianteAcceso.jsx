@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { supabase } from '../lib/supabase'
+import { entrarAlumno } from '../lib/sesion'
 import { AccesoCristal, CampoClave } from '../components/Cristal.jsx'
 
 // WhatsApp de HCD para "¿No recuerdas tu ID?"
@@ -12,6 +12,9 @@ export default function EstudianteAcceso() {
   const [loading, setLoading] = useState(false)
   const [idEmpleado, setIdEmpleado] = useState('')
   const [password, setPassword] = useState('')
+  const [crear, setCrear] = useState(null) // primera vez: crear contraseña
+  const [nueva, setNueva] = useState('')
+  const [nueva2, setNueva2] = useState('')
 
   // Acceso precargado desde la página del grupo (hablandocondatos.com/acceso/...):
   // llega como #u=ID&p=CONTRASEÑA. Va en el fragmento, así que no se envía a ningún servidor.
@@ -28,32 +31,17 @@ export default function EstudianteAcceso() {
 
   async function loginConID() {
     if (!idEmpleado) return
+    if (crear && (nueva.trim().length < 6 || nueva !== nueva2)) {
+      setError(nueva.trim().length < 6 ? 'La contraseña debe tener al menos 6 caracteres.' : 'Las dos contraseñas no coinciden.')
+      return
+    }
     setLoading(true); setError('')
     try {
-      const valor = idEmpleado.trim()
-      let part = null
-      if (valor.includes('@')) {
-        // También se puede entrar con el correo (cuentas creadas en el Campus)
-        const { data } = await supabase.from('participantes').select('*')
-          .ilike('correo', valor.replace(/[%_\\]/g, '\\$&')).order('created_at', { ascending: true }).limit(1)
-        part = data && data[0]
-      } else {
-        const { data } = await supabase.from('participantes').select('*').eq('id_empleado', valor.toUpperCase()).maybeSingle()
-        part = data
-      }
-
-      if (!part) {
-        setError(valor.includes('@') ? 'No encontramos una cuenta con ese correo.' : 'ID no encontrado. Si no recuerdas tu ID, solicítalo a Hablando con Datos.')
-        setLoading(false)
-        return
-      }
-      // Si tiene contraseña asignada, verificarla
-      if (part.portal_password) {
-        if (!password) { setError('Escribe tu contraseña.'); setLoading(false); return }
-        if (password !== part.portal_password) { setError('Contraseña incorrecta.'); setLoading(false); return }
-      }
+      const r = await entrarAlumno(idEmpleado.trim(), password, crear ? nueva : undefined)
+      if (r.crear_clave) { setCrear({ nombre: r.nombre }); setLoading(false); return }
+      if (!r.ok) { setError(r.error || 'No pudimos entrar. Intenta de nuevo.'); setLoading(false); return }
       // Entrar al portal siempre. (Presentar un examen sí requiere estar asignado a un curso.)
-      sessionStorage.setItem('estudiante_portal', JSON.stringify(part))
+      sessionStorage.setItem('estudiante_portal', JSON.stringify(r.perfil))
       const siguiente = new URLSearchParams(window.location.search).get('siguiente') || ''
       navigate(/^\/(estudiante|campus)\//.test(siguiente) ? siguiente : '/estudiante/dashboard')
     } catch (e) {
@@ -72,13 +60,29 @@ export default function EstudianteAcceso() {
         <div>
           <label className="cr-label" htmlFor="est-id">Tu ID o correo</label>
           <input id="est-id" className="cr-campo" autoComplete="username" value={idEmpleado}
-            onChange={e => setIdEmpleado(e.target.value)} placeholder="Ej. ALU-0001 o tu@correo.com" />
+            onChange={e => { setIdEmpleado(e.target.value); setCrear(null) }} placeholder="Ej. ALU-0001 o tu@correo.com" />
         </div>
-        <div>
-          <label className="cr-label" htmlFor="est-clave">Contraseña</label>
-          <CampoClave id="est-clave" value={password} onChange={setPassword} placeholder="Tu contraseña" />
-        </div>
-        <button type="submit" className="cr-btn" disabled={loading}>{loading ? 'Entrando…' : 'Entrar'}</button>
+        {crear ? (
+          <>
+            <div className="cr-aviso-info" style={{ fontSize: 14, lineHeight: 1.5 }}>
+              <b>Hola{crear.nombre ? `, ${crear.nombre}` : ''}.</b> Es tu primera vez: crea tu contraseña para cuidar tu cuenta, tus constancias y tus premios.
+            </div>
+            <div>
+              <label className="cr-label" htmlFor="est-nueva">Nueva contraseña</label>
+              <CampoClave id="est-nueva" value={nueva} onChange={setNueva} placeholder="Mínimo 6 caracteres" />
+            </div>
+            <div>
+              <label className="cr-label" htmlFor="est-nueva2">Repítela</label>
+              <CampoClave id="est-nueva2" value={nueva2} onChange={setNueva2} placeholder="Otra vez" />
+            </div>
+          </>
+        ) : (
+          <div>
+            <label className="cr-label" htmlFor="est-clave">Contraseña</label>
+            <CampoClave id="est-clave" value={password} onChange={setPassword} placeholder="Tu contraseña" />
+          </div>
+        )}
+        <button type="submit" className="cr-btn" disabled={loading}>{loading ? 'Entrando…' : crear ? 'Guardar y entrar' : 'Entrar'}</button>
         <div style={{ textAlign: 'center', borderTop: '1px solid var(--cr-linea)', paddingTop: 16 }}>
           <p className="cr-suave" style={{ fontSize: 14, margin: '0 0 8px' }}>¿No recuerdas tu ID?</p>
           <a className="cr-btn-sec" target="_blank" rel="noopener noreferrer"

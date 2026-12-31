@@ -18,6 +18,7 @@ export default function PoolCandidatos({ empresa }) {
   const [filtro, setFiltro] = useState('todos')
   const [vista, setVista] = useState('pool') // pool | postulaciones
 
+  const [constancias, setConstancias] = useState({})
   useEffect(() => { cargar() }, [])
 
   async function cargar() {
@@ -28,6 +29,14 @@ export default function PoolCandidatos({ empresa }) {
     ])
     setEnvios(e.data || [])
     setPostulaciones(p.data || [])
+    // Constancias HCD de quien se postuló: talento con competencia verificable
+    const ids = [...new Set((p.data || []).map(x => x.participante_id).filter(Boolean))]
+    if (ids.length) {
+      const { data: cs } = await supabase.from('certificados').select('participante_id, id_unico, nombre_curso, fecha_emision').in('participante_id', ids.slice(0, 300))
+      const mapa = {}
+      ;(cs || []).forEach(c => { (mapa[c.participante_id] ||= []).push(c) })
+      setConstancias(mapa)
+    }
     setLoading(false)
   }
 
@@ -169,6 +178,16 @@ export default function PoolCandidatos({ empresa }) {
                   <div style={{ fontWeight: 700, color: '#1e293b', fontSize: 14 }}>{p.participante_nombre}</div>
                   <div style={{ color: '#64748b', fontSize: 12, marginTop: 2 }}>👔 {p.vacante_titulo}{p.participante_correo ? ` · ${p.participante_correo}` : ''}</div>
                   <div style={{ color: '#94a3b8', fontSize: 11, marginTop: 2 }}>{p.created_at ? new Date(p.created_at).toLocaleDateString('es-MX') : ''}</div>
+                  {(constancias[p.participante_id] || []).length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }} aria-label="Constancias HCD verificadas">
+                      <span style={{ fontSize: 11, fontWeight: 800, color: '#0f7a63', alignSelf: 'center' }}>✓ Certificado por HCD:</span>
+                      {constancias[p.participante_id].slice(0, 6).map(c => (
+                        <a key={c.id_unico} href={`/verificar/${c.id_unico}`} target="_blank" rel="noopener noreferrer"
+                          style={{ background: '#e3f4ee', color: '#0f5c4b', padding: '3px 10px', borderRadius: 999, fontSize: 11.5, fontWeight: 700, textDecoration: 'none' }}
+                          title="Verificar constancia">{c.nombre_curso}</a>
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                   <span style={{ background: '#eff6ff', color: '#1d4ed8', padding: '3px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700 }}>{p.estatus || 'Nueva'}</span>

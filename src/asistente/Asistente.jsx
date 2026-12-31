@@ -136,6 +136,7 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
 let idLimite = 900000
 function mensajeLimite(rol, c, ctx) {
   const id = ++idLimite
+  if (c.sesion_vencida) return { id, de: 'bot', texto: 'Por seguridad tu sesión se renovó. Sal del portal y vuelve a entrar con tu contraseña para seguir usando el Asistente.' }
   if (rol === 'estudiante') return {
     id, de: 'bot',
     texto: `${c.limite ? `Usaste tus ${c.limite} preguntas de prueba del Asistente HCD.` : 'El Asistente HCD es exclusivo para miembros.'} Con la membresía lo usas sin límite: te recuerda tus exámenes, descarga tus constancias y resuelve tus dudas, además de otros beneficios.`,

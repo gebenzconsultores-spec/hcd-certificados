@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase, crearParticipante, getEmpresas } from '../lib/supabase'
 import * as XLSX from 'xlsx'
+import { claveAdmin, clavesAdmin } from '../lib/sesion'
 
 // Fecha local segura: "2026-07-22" no debe correrse un día por UTC.
 const fLocal = (f) => f ? new Date(String(f).slice(0, 10) + 'T00:00:00').toLocaleDateString('es-MX') : ''
@@ -96,7 +97,8 @@ export default function Participantes() {
 
   async function verOGenerarPassword(p) {
     if (p.portal_password) {
-      const nueva = window.confirm(`${p.nombre}\nID: ${p.id_empleado || '—'}\nContraseña actual: ${p.portal_password}\n\n¿Generar una NUEVA contraseña? (la anterior dejará de servir)`)
+      const actual = await claveAdmin('participantes', p).catch(() => null)
+      const nueva = window.confirm(`${p.nombre}\nID: ${p.id_empleado || '—'}\nContraseña actual: ${actual || '(no disponible)'}\n\n¿Generar una NUEVA contraseña? (la anterior dejará de servir)`)
       if (!nueva) return
     }
     const pass = `HCD-${Math.floor(1000 + Math.random() * 9000)}`
@@ -182,7 +184,8 @@ export default function Participantes() {
     })
     .filter(p => `${p.nombre} ${p.correo} ${p.id_empleado || ''} ${p.empresa?.nombre || ''}`.toLowerCase().includes(busqueda.toLowerCase()))
 
-  function descargarExcel() {
+  async function descargarExcel() {
+    const claves = await clavesAdmin('participantes', filtrados).catch(() => ({}))
     const filas = filtrados.map(p => ({
       'ID Alumno': p.id_empleado || '',
       'Nombre': p.nombre || '',
@@ -190,7 +193,7 @@ export default function Participantes() {
       'WhatsApp': p.whatsapp || '',
       'Tipo': p.tipo || '',
       'Empresa': p.empresa?.nombre || '',
-      'Contraseña portal': p.portal_password || '',
+      'Contraseña portal': claves[p.id] || '',
       'Universidad': p.universidad || '',
       'Carrera': p.carrera || '',
       'Acceso examen': p.acceso_examen ? 'Sí' : 'No',

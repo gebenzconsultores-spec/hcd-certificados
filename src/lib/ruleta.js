@@ -1,5 +1,6 @@
 // Ruleta de premios del Campus: fichas por lección terminada a tiempo.
 import { supabase } from './supabase'
+import { servidor } from './sesion'
 
 export const TIPO_PREMIO = {
   fisico: 'Artículo HCD', descuento: 'Descuento', membresia: 'Membresía', tarjeta: 'Tarjeta de regalo', experiencia: 'Experiencia', nada: 'Sin premio',
@@ -17,6 +18,10 @@ export async function premiosRuleta() {
 }
 
 export async function girarRuleta(participanteId) {
+  // Con pase: el servidor gira a nombre del alumno que inició sesión
+  const s = await servidor('ruleta_girar')
+  if (s.ok) return s.resultado
+  if (!s.sin_servidor) throw new Error(s.error || 'No se pudo girar la ruleta.')
   const { data, error } = await supabase.rpc('ruleta_girar', { p_participante: participanteId })
   if (error) throw error
   if (data?.error) throw new Error(data.error)

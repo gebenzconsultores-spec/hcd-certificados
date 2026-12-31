@@ -412,12 +412,17 @@ async function buscarPersona(args, { rol, ctx }) {
     lista = await buscarParticipantes(args.nombre)
   }
   if (!lista.length) return [bot(`No encontré a "${args.nombre}".`)]
+  if (rol === 'empresa') {
+    const { clavesEmpleados } = await import('../lib/sesion.js')
+    const claves = await clavesEmpleados(lista)
+    lista = lista.map(p => ({ ...p, portal_password: claves[p.id] || null }))
+  }
   return [bot(lista.length === 1 ? 'Esto encontré:' : `Encontré ${lista.length} coincidencias:`, {
     tabla: {
       columnas: rol === 'admin' ? ['Nombre', 'ID de acceso', 'Empresa', 'Tokens'] : ['Nombre', 'ID de acceso', 'Contraseña', 'Puesto'],
       filas: lista.map(p => rol === 'admin'
         ? [p.nombre, p.id_empleado || '—', p.empresa?.nombre || 'Particular', String(p.tokens_balance || 0)]
-        : [p.nombre, p.id_empleado || '—', p.portal_password || 'Sin contraseña', p.puesto || '—']),
+        : [p.nombre, p.id_empleado || '—', p.portal_password || 'La crea al entrar', p.puesto || '—']),
       nota: rol === 'empresa' ? 'Con el ID entran a certificados.hablandocondatos.com como estudiantes.' : '',
     },
   })]

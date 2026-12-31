@@ -120,6 +120,7 @@
 /* ── Chips y avisos ── */
 .cr-chip { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px; background: var(--cr-chip); font-size: 13px; font-weight: 500; color: var(--cr-ink); }
 .cr-aviso-error { background: rgba(180, 35, 24, .1); border: 1px solid rgba(180, 35, 24, .3); color: var(--cr-error); border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+.cr-aviso-info { background: rgba(201, 162, 74, .14); border: 1px solid rgba(201, 162, 74, .4); color: inherit; border-radius: 12px; padding: 10px 14px; }
 
 /* ── Navegación de portales (pestañas en pastilla) ── */
 .cr-nav { display: flex; gap: 6px; flex-wrap: wrap; }

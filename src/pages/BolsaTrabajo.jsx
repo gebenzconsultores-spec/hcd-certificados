@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { obtenerPase } from '../lib/sesion'
 import { consumirPregunta } from '../asistente/cuota.js'
 
 const JORNADAS = [
@@ -141,8 +142,9 @@ function ModalVacante({ empresa, puestos, requisitos, editando, onClose, onDone 
     setRedactando(true)
     try {
       const c = await consumirPregunta('empresa', { empresa }).catch(() => null)
+      if (c?.sesion_vencida) { alert(c.mensaje); return }
       if (c && c.permitido === false && !c.ilimitado) { alert('Redactar con IA es parte del plan con Asistente HCD. Pide la activación a tu asesor de HCD.'); return }
-      const r = await fetch('/api/asistente', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'vacante', sujeto: String(empresa.id), vacante: { titulo, ubicacion, jornada, empresa: empresa.nombre, notas } }) })
+      const r = await fetch('/api/asistente', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'vacante', sujeto: String(empresa.id), pase: obtenerPase(), vacante: { titulo, ubicacion, jornada, empresa: empresa.nombre, notas } }) })
       const j = await r.json().catch(() => ({}))
       if (!j.vacante) { alert(j.bloqueado ? 'Redactar con IA es parte del plan con Asistente HCD.' : 'La IA no está disponible en este momento. Escribe la vacante a mano.'); return }
       setDescripcion(j.vacante.descripcion || descripcion); setReqs(j.vacante.requisitos || reqs)

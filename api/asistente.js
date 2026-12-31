@@ -7,6 +7,7 @@
 //   AI_GATEWAY_API_KEY  → Vercel AI Gateway           (ASISTENTE_MODELO, por defecto anthropic/claude-haiku-4.5)
 // Sin ninguna llave responde { modo: 'prueba' } y el portal usa sus reglas.
 
+import { sesionConfigurada, leerPase } from './_sesion.js'
 const HERRAMIENTAS = {
   ayuda: { descripcion: 'Saludo, dudas sobre lo que puede hacer el asistente.', params: {} },
   cotizacion: {
@@ -156,7 +157,7 @@ export default async function handler(req, res) {
   if (!texto) return res.status(400).json({ error: 'Mensaje vacío' })
 
   // Límite de preguntas: el portal ya contó la pregunta; aquí solo se confirma antes de gastar en la IA.
-  const permitido = await revisarLimite({ rol, sujeto: cuerpo.sujeto, auth: req.headers.authorization })
+  const permitido = await revisarLimite({ rol, sujeto: cuerpo.sujeto, auth: req.headers.authorization, pase: cuerpo.pase })
   if (!permitido) return res.status(200).json({ bloqueado: true })
 
   try {
@@ -169,7 +170,12 @@ export default async function handler(req, res) {
   }
 }
 
-async function revisarLimite({ rol, sujeto, auth }) {
+async function revisarLimite({ rol, sujeto, auth, pase }) {
+  // Empresa y alumno: si el inicio de sesión del servidor está activo, el pase debe ser de esa misma cuenta
+  if ((rol === 'empresa' || rol === 'estudiante') && sesionConfigurada()) {
+    const quien = leerPase(pase)
+    if (!quien || quien.id !== String(sujeto || '') || quien.t !== (rol === 'empresa' ? 'empresa' : 'alumno')) return false
+  }
   const url = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL
   const anon = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
   if (!url || !anon) return true
@@ -204,7 +210,7 @@ const SISTEMA_HCD = 'Eres consultor senior de Hablando con Datos (HCD), consulto
 
 async function herramientaEmpresa(req, res, b) {
   if (!process.env.ANTHROPIC_API_KEY) return res.status(200).json({ modo: 'prueba' })
-  const permitido = await revisarLimite({ rol: 'empresa', sujeto: b.sujeto })
+  const permitido = await revisarLimite({ rol: 'empresa', sujeto: b.sujeto, pase: b.pase })
   if (!permitido) return res.status(200).json({ bloqueado: true })
   try {
     if (b.accion === 'ruta') {

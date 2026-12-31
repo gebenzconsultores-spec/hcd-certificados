@@ -21,6 +21,9 @@ const I = {
   cerrar: <svg {...t} width="22" height="22"><path d="M18 6 6 18M6 6l12 12" /></svg>,
   llave: <svg {...t} width="18" height="18"><circle cx="7.5" cy="15.5" r="4.5" /><path d="M10.7 12.3 21 2M17 6l3 3M15 8l2 2" /></svg>,
   estrella: <svg {...t} width="18" height="18"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" /></svg>,
+  matriz: <svg {...t}><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M3 15h18M9 3v18M15 3v18" /></svg>,
+  escudo: <svg {...t}><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m8.5 12 2.5 2.5 4.5-5" /></svg>,
+  grafica: <svg {...t}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
   salir: <svg {...t} width="18" height="18"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>,
 }
 
@@ -32,7 +35,12 @@ export const SECCIONES_EMPRESA = [
   { titulo: 'Mi personal', items: [
     { id: 'empleados', label: 'Empleados', icon: I.personas },
     { id: 'asignaciones', label: 'Cursos asignados', icon: I.calendario },
-    { id: 'auditoria', label: 'Constancias y auditoría', icon: I.constancia },
+  ] },
+  { titulo: 'Cumplimiento', items: [
+    { id: 'matriz', label: 'Matriz de habilidades', icon: I.matriz, nuevo: 'Nuevo' },
+    { id: 'preparacion', label: 'Preparación para auditoría', icon: I.escudo, nuevo: 'Nuevo' },
+    { id: 'auditoria', label: 'Constancias y evidencias', icon: I.constancia },
+    { id: 'indicadores', label: 'Indicadores', icon: I.grafica, nuevo: 'Nuevo' },
   ] },
   { titulo: 'Capacitación', items: [
     { id: 'ruta', label: 'Ruta de capacitación', icon: I.ruta, nuevo: true },
@@ -110,7 +118,7 @@ export function NavEmpresa({ tab, onCambiar, abierto, onCerrar }) {
               onClick={() => { onCambiar(it.id); onCerrar?.() }}>
               <span className="em-item-icono">{it.icon}</span>
               <span className="em-item-txt">{it.label}{it.nota && <small>{it.nota}</small>}</span>
-              {it.nuevo && <span className="em-nuevo">IA</span>}
+              {it.nuevo && <span className="em-nuevo">{it.nuevo === true ? 'IA' : it.nuevo}</span>}
             </button>
           ))}
         </div>

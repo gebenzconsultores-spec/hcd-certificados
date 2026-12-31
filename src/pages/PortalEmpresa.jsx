@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { borrarPase, cambiarClave } from '../lib/sesion'
 import AuditoriaEmpresa from './AuditoriaEmpresa.jsx'
 import RutasCapacitacion from './RutasCapacitacion.jsx'
 import BolsaTrabajo from './BolsaTrabajo.jsx'
@@ -13,6 +14,9 @@ import GuiaEmpresa from './GuiaEmpresa.jsx'
 import { NavEmpresa, CabeceraEmpresa, tituloSeccion } from './empresa/NavEmpresa.jsx'
 import RutaIA from './empresa/RutaIA.jsx'
 import CotizacionesEmpresa from './empresa/CotizacionesEmpresa.jsx'
+import MatrizHabilidades, { TarjetaCumplimiento } from './empresa/MatrizHabilidades.jsx'
+import PreparacionAuditoria from './empresa/PreparacionAuditoria.jsx'
+import IndicadoresEmpresa from './empresa/IndicadoresEmpresa.jsx'
 import Asistente, { LanzadorAsistente } from '../asistente/Asistente.jsx'
 
 // Pide al Asistente HCD que tome los datos de una cotización (reemplaza al cotizador público)
@@ -108,6 +112,7 @@ export function EmpresaDashboard() {
 
   function salir() {
     sessionStorage.removeItem('empresa_portal')
+    borrarPase()
     navigate('/empresa/acceso')
   }
 
@@ -118,16 +123,15 @@ export function EmpresaDashboard() {
   const [showPwdPortal, setShowPwdPortal] = useState(false)
   const [showPwdNueva, setShowPwdNueva] = useState(false)
   async function cambiarMiPassword() {
-    if ((pwdActual || '').trim() !== (empresa.portal_password || '')) { alert('La contraseña actual no es correcta.'); return }
-    if ((pwdNueva || '').trim().length < 4) { alert('La contraseña debe tener al menos 4 caracteres.'); return }
-    try {
-      const { error } = await supabase.from('empresas').update({ portal_password: pwdNueva.trim() }).eq('id', empresa.id)
-      if (error) { alert('No se pudo cambiar: ' + error.message); return }
-      const actualizada = { ...empresa, portal_password: pwdNueva.trim() }
-      sessionStorage.setItem('empresa_portal', JSON.stringify(actualizada))
-      setModalPassword(false); setPwdActual(''); setPwdNueva('')
-      alert('✅ Contraseña actualizada correctamente.')
-    } catch (e) { alert('Error: ' + (e.message || '')) }
+    if ((pwdNueva || '').trim().length < 6) { alert('La contraseña debe tener al menos 6 caracteres.'); return }
+    const r = await cambiarClave(pwdActual, pwdNueva, { tabla: 'empresas', id: empresa.id, guardadaLocal: empresa.portal_password })
+    if (!r.ok) {
+      alert(r.error || 'No se pudo cambiar la contraseña.')
+      if (r.sesion_vencida) salir()
+      return
+    }
+    setModalPassword(false); setPwdActual(''); setPwdNueva('')
+    alert('✅ Contraseña actualizada correctamente.')
   }
 
   // La empresa evalúa a HCD y sugiere mejoras
@@ -225,12 +229,15 @@ export function EmpresaDashboard() {
 
             {tab === 'asistente' && <Asistente key={pedidoAsistente?.n || 'base'} rol="empresa" ctx={ctxAsistente} mensajeInicial={pedidoAsistente?.texto} />}
             {tab === 'guia' && <GuiaEmpresa onIrATab={setTab} />}
-            {tab === 'resumen' && <TabResumen empresa={empresa} empleados={empleados} asignaciones={asignaciones} certificados={certificados} cursos={cursos} />}
+            {tab === 'resumen' && <TabResumen empresa={empresa} empleados={empleados} asignaciones={asignaciones} certificados={certificados} cursos={cursos} irA={setTab} />}
             {tab === 'empleados' && <TabEmpleados empresa={empresa} empleados={empleados} recargar={() => cargar(empresa)} />}
             {tab === 'cursos' && <TabCursos empresa={empresa} cursos={cursos} microcursos={microcursos} empleados={empleados} recargar={() => cargar(empresa)} />}
             {tab === 'asignaciones' && <TabAsignaciones asignaciones={asignaciones} empleados={empleados} empresa={empresa} recargar={() => cargar(empresa)} />}
             {tab === 'cotizaciones' && <CotizacionesEmpresa empresa={empresa} irAsistente={texto => { setPedidoAsistente({ n: Date.now(), texto }); setTab('asistente') }} />}
             {tab === 'auditoria' && <AuditoriaEmpresa empresa={empresa} />}
+            {tab === 'matriz' && <MatrizHabilidades empresa={empresa} irA={setTab} />}
+            {tab === 'preparacion' && <PreparacionAuditoria empresa={empresa} irA={setTab} />}
+            {tab === 'indicadores' && <IndicadoresEmpresa empresa={empresa} />}
             
             {tab === 'ruta' && <RutaIA empresa={empresa} empleados={empleados} irACotizaciones={() => setTab('cotizaciones')} />}
             {tab === 'bolsa' && <BolsaTrabajo empresa={empresa} />}
@@ -256,7 +263,7 @@ export function EmpresaDashboard() {
             </div>
             <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: '#475569', marginBottom: 4 }}>Nueva contraseña</label>
             <div style={{ position: 'relative', marginBottom: 20 }}>
-              <input type={showPwdNueva ? 'text' : 'password'} value={pwdNueva} onChange={e => setPwdNueva(e.target.value)} placeholder="Mínimo 4 caracteres" style={{ width: '100%', padding: '9px 44px 9px 12px', border: '1px solid #e2e8f0', borderRadius: 8, fontSize: 13, boxSizing: 'border-box' }} />
+              <input type={showPwdNueva ? 'text' : 'password'} value={pwdNueva} onChange={e => setPwdNueva(e.target.value)} placeholder="Mínimo 6 caracteres" style={{ width: '100%', padding: '9px 44px 9px 12px', border: '1px solid #e2e8f0', borderRadius: 8, fontSize: 13, boxSizing: 'border-box' }} />
               <button type="button" onClick={() => setShowPwdNueva(p => !p)} style={{ position: 'absolute', right: 8, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, color: '#94a3b8' }}>{showPwdNueva ? '🙈' : '👁️'}</button>
             </div>
             <div style={{ display: 'flex', gap: 10 }}>
@@ -376,10 +383,11 @@ function BannerConvocatoria({ empresa }) {
   )
 }
 
-function TabResumen({ empresa, empleados, asignaciones, certificados, cursos }) {
+function TabResumen({ empresa, empleados, asignaciones, certificados, cursos, irA }) {
   const completados = asignaciones.filter(a => a.estado === 'completado').length
   return (
     <div>
+      {empleados.length > 0 && <div style={{ marginBottom: 20 }}><TarjetaCumplimiento empresa={empresa} irA={irA} /></div>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 14, marginBottom: 28 }}>
         {[
           { label: 'Empleados registrados', value: empleados.length, color: '#8B1A1A' },

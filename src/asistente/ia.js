@@ -3,6 +3,7 @@
 // La llave de la IA vive solo en Vercel; el navegador nunca la ve.
 import { supabase } from '../lib/supabase'
 import { sujetoDe } from './cuota.js'
+import { obtenerPase } from '../lib/sesion'
 
 let disponible = null // null = no sabemos aún, true/false después de la primera llamada
 const oyentes = new Set()
@@ -26,6 +27,7 @@ export async function interpretarConIA({ texto, rol, historial, ctx }) {
         texto: String(texto).slice(0, 2000),
         rol,
         sujeto: sujetoDe(rol, ctx),
+        pase: obtenerPase(),
         historial: (historial || []).slice(-12).map(m => ({ de: m.de, texto: String(m.texto || '').slice(0, 600) })),
       }),
       signal: ctrl.signal,

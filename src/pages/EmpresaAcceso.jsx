@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
+import { entrarEmpresa } from '../lib/sesion'
 import { AccesoCristal, estiloCampo, estiloLabel } from '../components/Cristal.jsx'
 
 const WA_SOPORTE = '522223549353'
@@ -33,29 +34,9 @@ export default function EmpresaAcceso() {
     if (!idEmpresa || !password) return
     setLoading(true); setError('')
     try {
-      // Buscar por ID de empresa primero
-      const { data: emp } = await supabase
-        .from('empresas')
-        .select('*')
-        .eq('id_empresa', idEmpresa.toUpperCase().trim())
-        .maybeSingle()
-
-      if (!emp) {
-        setError('No existe una empresa con ese ID. Verifica que sea correcto (ej. EMP-0001).')
-        setLoading(false)
-        return
-      }
-      // Verificar contraseña
-      if ((emp.portal_password || '').trim() !== password.trim()) {
-        setError('La contraseña es incorrecta. Verifica tus datos o contacta a soporte.')
-        setLoading(false)
-        return
-      }
-      if (emp.activo === false) {
-        setError('Esta cuenta está inactiva. Contacta a Hablando con Datos.')
-        setLoading(false)
-        return
-      }
+      const r = await entrarEmpresa(idEmpresa, password)
+      if (!r.ok) { setError(r.error || 'No pudimos entrar. Intenta de nuevo.'); setLoading(false); return }
+      const emp = r.perfil
       sessionStorage.setItem('empresa_portal', JSON.stringify(emp))
       navigate('/empresa/dashboard')
     } catch (e) {
@@ -283,8 +264,11 @@ export default function EmpresaAcceso() {
                 </p>
               </div>
 
-              <button onClick={() => {
-                  sessionStorage.setItem('empresa_portal', JSON.stringify(credenciales.empData))
+              <button onClick={async () => {
+                  // Se entra igual que siempre (servidor) para recibir el pase de la sesión
+                  const r = await entrarEmpresa(credenciales.id_empresa, credenciales.password)
+                  const { portal_password, ...perfil } = credenciales.empData || {}
+                  sessionStorage.setItem('empresa_portal', JSON.stringify(r.ok ? r.perfil : perfil))
                   navigate('/empresa/dashboard')
                 }}
                 style={{ width: '100%', background: '#8B1A1A', color: '#fff', border: 'none', borderRadius: 12, padding: '15px', fontSize: 15, fontWeight: 700, cursor: 'pointer' }}>

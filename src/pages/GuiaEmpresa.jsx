@@ -82,6 +82,35 @@ const TEMAS = [
     ],
   },
   {
+    id: 'matriz', icon: '🧩', titulo: 'Matriz de habilidades y alertas', tab: 'matriz',
+    resumen: 'Quién está capacitado en qué, contra lo que pide cada puesto según IATF, VDA o ISO. Se llena sola con tus constancias de HCD.',
+    pasos: [
+      'En "Puestos y requisitos" crea tus puestos (o tómalos de los que ya escribiste en tus empleados) y agrégales cursos; puedes usar una plantilla por norma.',
+      'Elige cada cuánto vence cada curso (1, 2 o 3 años, o que no venza). Marca como "crítico" el puesto que no puede operar sin sus cursos.',
+      'En "Matriz" ves el semáforo por persona: verde vigente, ámbar por vencer, rojo vencido o faltante. Asigna puesto a quien no lo tenga.',
+      'En "Alertas" avisa por WhatsApp a quien se le vence un curso y pide la cotización de la recapacitación con un clic.',
+      '"Paquete de evidencias" descarga un ZIP con las constancias en PDF, la matriz, la lista de participantes y los exámenes: listo para el auditor, de todo el personal, de un puesto o de una persona.',
+    ],
+  },
+  {
+    id: 'preparacion', icon: '🛡️', titulo: 'Preparación para auditoría', tab: 'preparacion',
+    resumen: 'Tu puntaje de preparación, la cuenta regresiva a la siguiente auditoría y el seguimiento 8D de cada hallazgo.',
+    pasos: [
+      'Registra tu próxima auditoría (certificación, vigilancia, cliente o interna) con su fecha.',
+      'Captura los hallazgos con su severidad, requisito, responsable y fecha compromiso.',
+      'Avanza cada hallazgo por los pasos D1 a D8 con un clic; al llegar a D8 queda cerrado como evidencia.',
+      'Si un hallazgo necesita un curso o un consultor, pídelo desde la misma tarjeta y llega como solicitud a HCD.',
+    ],
+  },
+  {
+    id: 'indicadores', icon: '📈', titulo: 'Indicadores: capacitación vs. resultados', tab: 'indicadores',
+    resumen: 'Captura tu scrap, reclamos o PPM por mes y míralos junto a las horas de capacitación para presentarlo a dirección.',
+    pasos: [
+      'Escribe los datos de cada mes en la tabla y guarda. Las horas de capacitación se calculan solas con tus constancias.',
+      'La gráfica compara los meses después de capacitar contra el resto; imprímela para tu junta de dirección.',
+    ],
+  },
+  {
     id: 'ruta', icon: '🧭', titulo: 'Ruta de capacitación (IA)', tab: 'ruta',
     resumen: 'El Asistente HCD te arma un plan de capacitación por etapas según tu industria, tus clientes y tus puestos.',
     pasos: [

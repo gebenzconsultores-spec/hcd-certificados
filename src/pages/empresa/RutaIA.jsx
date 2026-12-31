@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { obtenerPase } from '../../lib/sesion'
 import { consumirPregunta } from '../../asistente/cuota.js'
 import { crearSolicitud } from '../../asistente/datos.js'
 import { Microfono } from '../campus-admin/AjusteIA.jsx'
@@ -40,10 +41,11 @@ export default function RutaIA({ empresa, empleados = [], irACotizaciones }) {
     setCargando(true); setAviso(null)
     try {
       const cuota = await consumirPregunta('empresa', { empresa }).catch(() => null)
+      if (cuota?.sesion_vencida) { alert(cuota.mensaje); return }
       if (cuota && cuota.permitido === false && !cuota.ilimitado) { setAviso({ tipo: 'pago' }); return }
       let resultado = null
       try {
-        const resp = await fetch('/api/asistente', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'ruta', sujeto: String(empresa.id), respuestas: r, catalogo }) })
+        const resp = await fetch('/api/asistente', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion: 'ruta', sujeto: String(empresa.id), pase: obtenerPase(), respuestas: r, catalogo }) })
         const j = await resp.json().catch(() => ({}))
         if (j.bloqueado) { setAviso({ tipo: 'pago' }); return }
         resultado = j.ruta || null
