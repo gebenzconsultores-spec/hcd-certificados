@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { loginAdmin, supabase } from '../lib/supabase'
 import { useAuth } from '../hooks/useAuth'
 import { AccesoCristal, CampoClave } from '../components/Cristal.jsx'
+import { AvisoSesionExpirada } from '../components/VigilanteSesion.jsx'
 
 export default function Login() {
   const [email, setEmail] = useState('')
@@ -44,6 +45,7 @@ export default function Login() {
           <h2 className="cr-titulo" style={{ fontSize: 26, margin: 0 }}>Panel administrador</h2>
           <p className="cr-suave" style={{ fontSize: 14, margin: '6px 0 0' }}>Entra con tu correo de Hablando con Datos.</p>
         </div>
+        <AvisoSesionExpirada />
         {error && <div className="cr-aviso-error" role="alert">{error}</div>}
         {aviso && <div className="cr-chip" role="status" style={{ borderRadius: 12, padding: '10px 14px' }}>{aviso}</div>}
         <div>

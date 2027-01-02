@@ -3,7 +3,7 @@
 // Si sale bien se entrega un "pase" firmado que el portal manda en las acciones que cuidan algo
 // (girar la ruleta, gastar preguntas del Asistente, ver contraseñas de empleados, cambiar contraseña).
 import crypto from 'node:crypto'
-import { sesionConfigurada, firmarPase, leerPase, sb, enc, urlSupabase, refProyecto } from './_sesion.js'
+import { sesionConfigurada, firmarPase, leerPase, sb, enc, urlSupabase, refProyecto, firmarTokenDB, llavePublica, HORAS_PASE } from './_sesion.js'
 
 const intentos = new Map() // ip -> [marcas de tiempo] (por instancia; frena ataques de fuerza bruta)
 function demasiadosIntentos(ip) {
@@ -30,6 +30,9 @@ async function claveDe(tabla, fila) {
   return r?.[0]?.clave || null
 }
 
+// Lo que recibe el portal al entrar: pase para el servidor + token para la base de datos
+const entrega = (tipo, id) => ({ pase: firmarPase(tipo, id), token_db: firmarTokenDB(tipo, id), horas: HORAS_PASE })
+
 const sinClave = fila => { if (!fila) return fila; const { portal_password, ...resto } = fila; return { ...resto, tiene_clave: !!portal_password } }
 const claveValida = c => typeof c === 'string' && c.trim().length >= 6 && c.length <= 80
 
@@ -41,6 +44,17 @@ const respuestas = {
     if (r.configurado) {
       try { await sb('empresas?select=id&limit=1'); r.llave_ok = true } catch (e) { r.llave_ok = false; r.detalle = e.message }
     }
+    // ¿La base de datos acepta el token de sesión? (requisito para sql_seguridad_fase2.sql)
+    const token = firmarTokenDB('alumno', '00000000-0000-0000-0000-000000000000')
+    const anon = llavePublica()
+    if (token && anon && servidor) {
+      try {
+        const x = await fetch(`${urlSupabase()}/rest/v1/cursos?select=id&limit=1`, { headers: { apikey: anon, authorization: `Bearer ${token}` } })
+        r.token_db_ok = x.ok
+        if (!x.ok) r.detalle_token = (await x.text()).slice(0, 160)
+      } catch (e) { r.token_db_ok = false; r.detalle_token = e.message }
+    } else r.token_db_ok = false
+    r.horas_sesion = HORAS_PASE
     return r
   },
 
@@ -55,7 +69,7 @@ const respuestas = {
       return { error: 'La contraseña es incorrecta. Verifica tus datos o contacta a soporte.' }
     }
     if (emp.activo === false) return { error: 'Esta cuenta está inactiva. Contacta a Hablando con Datos.' }
-    return { ok: true, perfil: sinClave(emp), pase: firmarPase('empresa', emp.id) }
+    return { ok: true, perfil: sinClave(emp), ...entrega('empresa', emp.id) }
   },
 
   async login_alumno(b) {
@@ -76,12 +90,12 @@ const respuestas = {
         metodo: 'PATCH', cuerpo: { portal_password: b.nueva.trim() }, preferir: 'return=representation',
       })
       if (!act?.length) return { error: 'No se pudo guardar tu contraseña. Intenta de nuevo.' }
-      return { ok: true, perfil: sinClave(act[0]), pase: firmarPase('alumno', part.id) }
+      return { ok: true, perfil: sinClave(act[0]), ...entrega('alumno', part.id) }
     }
     if (!b.clave) return { error: 'Escribe tu contraseña.' }
     const guardada = await claveDe('participantes', part)
     if (!guardada || !igual(guardada, b.clave)) return { error: 'Contraseña incorrecta.' }
-    return { ok: true, perfil: sinClave(part), pase: firmarPase('alumno', part.id) }
+    return { ok: true, perfil: sinClave(part), ...entrega('alumno', part.id) }
   },
 
   async cambiar_clave(b, quien) {

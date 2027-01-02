@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { entrarAlumno } from '../lib/sesion'
+import { AvisoSesionExpirada } from '../components/VigilanteSesion.jsx'
 import { AccesoCristal, CampoClave } from '../components/Cristal.jsx'
 
 // WhatsApp de HCD para "¿No recuerdas tu ID?"
@@ -56,6 +57,7 @@ export default function EstudianteAcceso() {
           <h2 className="cr-titulo" style={{ fontSize: 26, margin: 0 }}>Portal de estudiante</h2>
           <p className="cr-suave" style={{ fontSize: 14, margin: '6px 0 0' }}>Entra con tu ID o con el correo de tu cuenta del Campus.</p>
         </div>
+        <AvisoSesionExpirada />
         {error && <div className="cr-aviso-error" role="alert">{error}</div>}
         <div>
           <label className="cr-label" htmlFor="est-id">Tu ID o correo</label>

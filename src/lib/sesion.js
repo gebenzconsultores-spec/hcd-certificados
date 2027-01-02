@@ -3,11 +3,58 @@
 import { supabase } from './supabase'
 
 const LLAVE_PASE = 'hcd_pase'
+const LLAVE_TOKEN_DB = 'hcd_token_db'
+const LLAVE_INICIO = 'hcd_sesion_inicio'
+export const HORAS_SESION = 2 // empresa, alumno y administrador: la sesión se cierra a las 2 horas
 export const MARCA_CLAVE = '••••' // así queda la columna portal_password cuando la contraseña ya está protegida
 
 export const obtenerPase = () => { try { return sessionStorage.getItem(LLAVE_PASE) || '' } catch (_) { return '' } }
 export const guardarPase = p => { try { p ? sessionStorage.setItem(LLAVE_PASE, p) : sessionStorage.removeItem(LLAVE_PASE) } catch (_) {} }
-export const borrarPase = () => guardarPase('')
+export const borrarPase = () => {
+  guardarPase('')
+  try { sessionStorage.removeItem(LLAVE_TOKEN_DB); sessionStorage.removeItem(LLAVE_INICIO) } catch (_) {}
+}
+
+// Token para la base de datos: solo se usa mientras no haya vencido
+export function tokenBaseDatos() {
+  try {
+    const t = sessionStorage.getItem(LLAVE_TOKEN_DB)
+    if (!t) return ''
+    const exp = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp
+    return exp * 1000 > Date.now() ? t : ''
+  } catch (_) { return '' }
+}
+export const olvidarTokenBaseDatos = () => { try { sessionStorage.removeItem(LLAVE_TOKEN_DB) } catch (_) {} }
+
+function guardarSesionServidor(r) {
+  guardarPase(r.pase)
+  try {
+    if (r.token_db) sessionStorage.setItem(LLAVE_TOKEN_DB, r.token_db); else sessionStorage.removeItem(LLAVE_TOKEN_DB)
+    sessionStorage.setItem(LLAVE_INICIO, String(Date.now()))
+  } catch (_) {}
+}
+
+// Momento en que empezó la sesión de empresa/alumno (si no hay, empieza a contar ahora)
+export function inicioSesionPortal() {
+  try {
+    let v = Number(sessionStorage.getItem(LLAVE_INICIO))
+    if (!v) { v = Date.now(); sessionStorage.setItem(LLAVE_INICIO, String(v)) }
+    return v
+  } catch (_) { return Date.now() }
+}
+
+// Administrador: la sesión de Supabase se cierra a las 2 horas de haber entrado
+const LLAVE_ADMIN = 'hcd_admin_inicio'
+export const marcarInicioAdmin = () => { try { localStorage.setItem(LLAVE_ADMIN, String(Date.now())) } catch (_) {} }
+export const borrarInicioAdmin = () => { try { localStorage.removeItem(LLAVE_ADMIN) } catch (_) {} }
+export function inicioAdmin() {
+  try {
+    let v = Number(localStorage.getItem(LLAVE_ADMIN))
+    if (!v) { v = Date.now(); localStorage.setItem(LLAVE_ADMIN, String(v)) }
+    return v
+  } catch (_) { return Date.now() }
+}
+export const vencida = inicio => Date.now() - inicio > HORAS_SESION * 3600e3
 
 // Llama al servidor. Devuelve { sin_servidor: true } si la función no existe o no está configurada,
 // para que el portal use su método anterior mientras tanto.
@@ -31,7 +78,7 @@ const sinClaveLocal = fila => { if (!fila) return fila; const { portal_password,
 export async function entrarEmpresa(idEmpresa, clave) {
   const r = await servidor('login_empresa', { id_empresa: idEmpresa, clave })
   if (!r.sin_servidor) {
-    if (r.ok) guardarPase(r.pase)
+    if (r.ok) guardarSesionServidor(r)
     return r
   }
   // Método anterior (solo mientras el servidor no esté configurado)
@@ -40,6 +87,7 @@ export async function entrarEmpresa(idEmpresa, clave) {
   const guardada = String(emp.portal_password || '').trim()
   if (!guardada || guardada === MARCA_CLAVE || guardada !== String(clave).trim()) return { error: 'La contraseña es incorrecta. Verifica tus datos o contacta a soporte.' }
   if (emp.activo === false) return { error: 'Esta cuenta está inactiva. Contacta a Hablando con Datos.' }
+  borrarPase(); inicioSesionPortal()
   return { ok: true, perfil: sinClaveLocal(emp) }
 }
 
@@ -48,7 +96,7 @@ export async function entrarEmpresa(idEmpresa, clave) {
 export async function entrarAlumno(usuario, clave, nueva) {
   const r = await servidor('login_alumno', { usuario, clave, nueva })
   if (!r.sin_servidor) {
-    if (r.ok) guardarPase(r.pase)
+    if (r.ok) guardarSesionServidor(r)
     return r
   }
   const valor = String(usuario).trim()
@@ -67,6 +115,7 @@ export async function entrarAlumno(usuario, clave, nueva) {
     if (!clave) return { error: 'Escribe tu contraseña.' }
     if (clave !== part.portal_password) return { error: 'Contraseña incorrecta.' }
   }
+  borrarPase(); inicioSesionPortal()
   return { ok: true, perfil: sinClaveLocal(part) }
 }
 

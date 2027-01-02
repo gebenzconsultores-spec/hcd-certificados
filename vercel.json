@@ -1,8 +1,16 @@
 {
   "functions": {
-    "api/campus-ia.js": { "maxDuration": 60 }
+    "api/campus-ia.js": {
+      "maxDuration": 60
+    },
+    "api/campus.js": {
+      "includeFiles": "privado/**"
+    }
   },
   "rewrites": [
-    { "source": "/((?!api/).*)", "destination": "/index.html" }
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
   ]
 }

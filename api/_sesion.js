@@ -3,7 +3,7 @@
 // - Cliente de Supabase con la llave secreta (solo existe en el servidor).
 import crypto from 'node:crypto'
 
-const HORAS_PASE = 12
+export const HORAS_PASE = 2 // la sesión de empresa y alumno se cierra a las 2 horas
 
 export function urlSupabase() {
   return process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || ''
@@ -80,6 +80,24 @@ export async function sb(ruta, { metodo = 'GET', cuerpo, preferir } = {}) {
   const err = new Error('La llave secreta de Supabase no fue aceptada')
   err.status = ultimo?.status || 401
   throw err
+}
+
+// Token para la base de datos (mismo formato que la llave pública, firmado con el secreto JWT del proyecto).
+// Lleva role "anon" más quién es (hcd_tipo, hcd_id): las reglas de la base de datos (RLS) lo usan para que
+// cada empresa o alumno solo toque lo suyo. Vence junto con el pase.
+export function firmarTokenDB(tipo, id) {
+  const secreto = process.env.SUPABASE_JWT_SECRET
+  const ref = refProyecto(urlSupabase())
+  if (!secreto || !ref) return null
+  const ahora = Math.floor(Date.now() / 1000)
+  const cab = b64(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
+  const cuerpo = b64(JSON.stringify({ iss: 'supabase', ref, role: 'anon', iat: ahora, exp: ahora + HORAS_PASE * 3600, hcd_tipo: tipo, hcd_id: String(id) }))
+  const firma = b64(crypto.createHmac('sha256', secreto).update(`${cab}.${cuerpo}`).digest())
+  return `${cab}.${cuerpo}.${firma}`
+}
+
+export function llavePublica() {
+  return process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || ''
 }
 
 export function refProyecto(u) {

@@ -31,14 +31,29 @@ export async function cursoCampus(slugOId) {
   const { data: lecciones } = await supabase.from('autogestivo_lecciones')
     .select('id, modulo, titulo, tipo, duracion_min, vista_previa, orden')
     .eq('autogestivo_id', data.id).order('orden').order('created_at')
-  // Solo las clases de muestra traen su contenido a la ficha pública
+  // Solo las clases de muestra traen su contenido a la ficha pública (lo entrega el servidor)
   const muestras = (lecciones || []).filter(l => l.vista_previa).map(l => l.id)
   let detalle = []
   if (muestras.length) {
-    const r = await supabase.from('autogestivo_lecciones').select('id, video_url, contenido, diapositivas, audio_url').in('id', muestras)
-    detalle = r.error ? (await supabase.from('autogestivo_lecciones').select('id, video_url, contenido').in('id', muestras)).data || [] : r.data || []
+    const srv = await contenidoCampus('muestras', data.id)
+    if (srv.ok) detalle = srv.lecciones || []
+    else if (srv.sin_servidor) {
+      const r = await supabase.from('autogestivo_lecciones').select('id, video_url, contenido, diapositivas, audio_url').in('id', muestras)
+      detalle = r.data || []
+    }
   }
   return { ...data, lecciones: (lecciones || []).map(l => ({ ...l, ...(detalle.find(d => d.id === l.id) || {}) })) }
+}
+
+// Contenido protegido del Campus (ver api/campus.js). Devuelve { sin_servidor: true } si la función no existe.
+export async function contenidoCampus(accion, autogestivoId) {
+  let pase = ''
+  try { pase = sessionStorage.getItem('hcd_pase') || '' } catch (_) {}
+  try {
+    const r = await fetch('/api/campus', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ accion, autogestivo_id: autogestivoId, pase }) })
+    if (r.status === 404 || r.status === 405) return { sin_servidor: true }
+    return (await r.json().catch(() => null)) || { sin_servidor: true }
+  } catch (_) { return { sin_servidor: true } }
 }
 
 export async function configPago() {

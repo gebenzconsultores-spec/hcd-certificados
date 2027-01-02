@@ -6,7 +6,41 @@ const SUPABASE_KEY = import.meta.env.VITE_SUPABASE_ANON_KEY
 // fetch con límite de tiempo: si Supabase no responde, cortamos la petición
 // en vez de dejar la pantalla colgada para siempre (supabase-js reintenta solo).
 // No aplica a Storage (subir comprobantes/PDF puede tardar más).
-function fetchConLimite(url, opciones = {}) {
+// Empresa y alumno: si el servidor les dio un token de sesión (ver src/lib/sesion.js), se manda en lugar de la
+// llave pública. Así las reglas de la base de datos saben quién es y solo le dejan tocar lo suyo.
+function tokenPortal() {
+  try {
+    const t = sessionStorage.getItem('hcd_token_db')
+    if (!t) return ''
+    const exp = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp
+    return exp * 1000 > Date.now() ? t : ''
+  } catch (_) { return '' }
+}
+
+function conTokenPortal(url, opciones) {
+  const u = String(url)
+  if (!u.includes('/rest/v1/') && !u.includes('/storage/v1/')) return null
+  const token = tokenPortal()
+  if (!token) return null
+  const h = new Headers(opciones.headers || {})
+  // Solo reemplaza la llave pública; si hay sesión de administrador se respeta la suya
+  if (h.get('Authorization') !== `Bearer ${SUPABASE_KEY}`) return null
+  h.set('Authorization', `Bearer ${token}`)
+  return { ...opciones, headers: h }
+}
+
+async function fetchConLimite(url, opciones = {}) {
+  const conToken = conTokenPortal(url, opciones)
+  if (conToken) {
+    const r = await fetchBase(url, conToken)
+    // Si la base de datos no acepta el token (p. ej. aún no está configurada), se sigue con la llave pública
+    if (r.status !== 401) return r
+    try { sessionStorage.removeItem('hcd_token_db') } catch (_) {}
+  }
+  return fetchBase(url, opciones)
+}
+
+function fetchBase(url, opciones = {}) {
   const u = String(url)
   const ms = u.includes('/auth/v1/') ? 10000 : u.includes('/rest/v1/') ? 30000 : 0
   if (!ms || opciones.signal) return fetch(url, opciones)
@@ -230,11 +264,13 @@ export async function getResultadosPorCursoEmpresa(curso_id, empresa_id) {
 export async function loginAdmin(email, password) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
   if (error) throw error
+  try { localStorage.setItem('hcd_admin_inicio', String(Date.now())) } catch (_) {} // se cierra a las 2 horas
   return data
 }
 
 export async function logout() {
   await supabase.auth.signOut()
+  try { localStorage.removeItem('hcd_admin_inicio') } catch (_) {}
 }
 
 export async function getSession() {

@@ -119,8 +119,8 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
       <form className="asis-entrada" onSubmit={e => { e.preventDefault(); if (!sinAcceso) enviar(texto) }} aria-disabled={sinAcceso || undefined} style={sinAcceso ? { opacity: .55, pointerEvents: 'none' } : undefined}>
         {rol !== 'estudiante' && (
           <>
-            <input ref={archivoRef} type="file" accept=".xlsx,.xls,.csv" onChange={alElegirArchivo} hidden />
-            <button type="button" className="asis-icono" onClick={() => archivoRef.current?.click()} aria-label="Adjuntar archivo de Excel o CSV" disabled={pensando}><IconoClip /></button>
+            <input ref={archivoRef} type="file" accept={rol === 'admin' ? '.xlsx,.xls,.csv,.pdf,.docx,.txt,.md' : '.xlsx,.xls,.csv'} onChange={alElegirArchivo} hidden />
+            <button type="button" className="asis-icono" onClick={() => archivoRef.current?.click()} aria-label={rol === 'admin' ? 'Adjuntar Excel (lista de personas) o PDF/Word (para crear un curso)' : 'Adjuntar archivo de Excel o CSV'} disabled={pensando}><IconoClip /></button>
           </>
         )}
         <label htmlFor={`asis-texto-${rol}-${variante}`} className="asis-oculto">Mensaje para el asistente</label>

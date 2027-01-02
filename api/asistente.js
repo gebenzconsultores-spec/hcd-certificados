@@ -46,6 +46,36 @@ const HERRAMIENTAS = {
     roles: ['admin'],
   },
   verificar: { descripcion: 'Cómo verificar una constancia (QR).', params: {}, roles: ['estudiante'] },
+  crear_curso: {
+    descripcion: 'Dar de alta un curso nuevo en el catálogo de cursos presenciales/en vivo (con examen opcional generado con IA).',
+    params: { nombre: 'Nombre del curso', horas: 'Duración en horas (entero)', modalidad: 'presencial u online', familia: 'Familia o área (Sistemas de Gestión, Herramientas Automotrices, Lean Six Sigma, Estadística y Software)', examen_preguntas: 'Si pide examen: número de preguntas (entero); 0 si no', temario: 'Temas que mencionó' },
+    roles: ['admin'],
+  },
+  crear_curso_campus: {
+    descripcion: 'Crear con IA un curso en línea del Campus (autogestivo) con lecciones, presentaciones narradas, juegos y caso, a partir de un tema o de documentos adjuntos.',
+    params: { tema: 'Tema o título del curso', horas: 'Horas de duración (entero)', nivel: 'Básico, Intermedio o Avanzado', instrucciones: 'Lo que pidió que incluya (enfoque, público, normas)', publico: 'A quién va dirigido' },
+    roles: ['admin'],
+  },
+  alta_participante: {
+    descripcion: 'Dar de alta a un alumno/participante individual o de una empresa, con acceso a su portal.',
+    params: { nombre: 'Nombre completo', correo: 'Correo', whatsapp: 'Teléfono a 10 dígitos', empresa: 'Empresa a la que pertenece (vacío si es particular)', puesto: 'Puesto' },
+    roles: ['admin'],
+  },
+  asignar_curso: {
+    descripcion: 'Asignar un curso del catálogo a empleados de una empresa (les da acceso al examen). Puede ser a todos o a personas que nombre.',
+    params: { curso: 'Nombre del curso', empresa: 'Empresa', personas: 'Nombres separados por coma (vacío = todos los empleados)', fecha: 'Fecha programada AAAA-MM-DD si la dice' },
+    roles: ['admin'],
+  },
+  crear_cupon: {
+    descripcion: 'Crear un cupón de descuento para el Campus.',
+    params: { codigo: 'Código en mayúsculas', tipo: 'porcentaje o monto', valor: 'Número (porcentaje o pesos)', curso: 'Curso del Campus (vacío = todos)', usos: 'Usos máximos (entero, vacío = ilimitado)', vigencia: 'Fecha límite AAAA-MM-DD' },
+    roles: ['admin'],
+  },
+  ir_a: {
+    descripcion: 'Abrir una sección del panel: dashboard, cursos, precios, participantes, certificados, auditoria, proximos, confirmados, empresas, candidatos, vendedores, comisiones, evaluaciones, cotizaciones, ventas, renta, compras, seguimiento, recompensas, solicitudes, asistente, autogestivos (Campus), equipo.',
+    params: { seccion: 'Una de las secciones listadas' },
+    roles: ['admin'],
+  },
 }
 
 const SISTEMA = rol => `Eres el Asistente HCD de Hablando con Datos (capacitación y constancias en México).
@@ -53,7 +83,7 @@ Hablas con un usuario con rol "${rol}". Responde SIEMPRE en español de México,
 Si el mensaje corresponde a una de tus herramientas, llama exactamente UNA herramienta con los datos que el usuario dio (no inventes datos).
 Si es una pregunta general sobre la plataforma, responde en texto en máximo 3 oraciones.
 Nunca prometas precios: las cotizaciones las prepara un asesor.
-${rol === 'admin' ? 'Con el administrador actúas como agente: si pide consultar datos, dar de alta algo o crear un examen, usa la herramienta correspondiente; el portal le muestra el resultado y pide confirmación antes de guardar.' : ''}`
+${rol === 'admin' ? 'Con el administrador actúas como agente con control de la plataforma: crea cursos del catálogo (con examen), cursos en línea del Campus con IA, empresas, alumnos, asignaciones de cursos, cupones, exámenes; consulta historial; abre secciones del panel. Elige la herramienta que corresponda aunque lo pida con otras palabras; si pide un curso "con examen", usa crear_curso con examen_preguntas. El portal le muestra lo que vas a hacer y pide confirmación antes de guardar. Si pide algo que ninguna herramienta cubre, dile en una oración en qué sección del panel se hace.' : ''}`
 
 function herramientasPara(rol) {
   return Object.entries(HERRAMIENTAS)
@@ -63,7 +93,7 @@ function herramientasPara(rol) {
       descripcion: h.descripcion,
       esquema: {
         type: 'object',
-        properties: Object.fromEntries(Object.entries(h.params).map(([k, d]) => [k, { type: ['personas', 'cantidad', 'mes', 'anio', 'preguntas'].includes(k) ? 'integer' : k === 'todas' ? 'boolean' : 'string', description: d }])),
+        properties: Object.fromEntries(Object.entries(h.params).map(([k, d]) => [k, { type: ['cantidad', 'mes', 'anio', 'preguntas', 'horas', 'examen_preguntas', 'usos'].includes(k) || (k === 'personas' && nombre !== 'asignar_curso') ? 'integer' : k === 'todas' ? 'boolean' : 'string', description: d }])),
       },
     }))
 }

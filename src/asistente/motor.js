@@ -14,6 +14,10 @@ import {
 import { extraerCorreo, extraerTelefono } from './texto.js'
 import { nuevoFlujo, aplicarMensaje, siguientePregunta, faltantes, filasResumen, datosSolicitud } from './cotizacion.js'
 import { interpretarConIA } from './ia.js'
+import {
+  familiasCursos, adivinarFamilia, crearCursoCatalogo, altaParticipante, prepararAsignacion, guardarAsignacion,
+  buscarCursoCampus, crearCupon, elegirEmpresa, rutaSeccion,
+} from './agente.js'
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 const fecha = d => d ? new Date(d).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' }) : ''
@@ -38,6 +42,11 @@ export const SUGERENCIAS = {
     'Da 100 tokens a Ana Méndez por participación',
     'Captura una cotización para Grupo Bajío',
     '¿Qué cursos hemos dado este año?',
+    'Crea el curso Lean Manufacturing de 16 horas con examen de 10 preguntas',
+    'Crea un curso en línea de 5S para operadores',
+    'Da de alta a Ana Ruiz, ana@novares.com, de Novares',
+    'Asigna Core Tools a todos los empleados de Novares',
+    'Crea el cupón BIENVENIDA de 20%',
     'Crea el perfil de la empresa Novares',
     'Créame un examen de AMEF de 10 preguntas',
   ],
@@ -51,7 +60,7 @@ export const SUGERENCIAS = {
 
 const AYUDA = {
   empresa: 'Puedo subir tu lista de empleados desde Excel, buscar y descargar la constancia de un empleado, decirte quién tiene examen pendiente, darte el ID de acceso de un empleado y tomar los datos para una cotización. Todo lo que guarde te lo muestro antes para que lo confirmes.',
-  admin: 'Soy tu agente: consulto qué cursos hemos dado (por curso, empresa o mes), doy de alta empresas, creo exámenes con IA, te doy el resumen del día, busco participantes, descargo constancias, otorgo tokens, cargo participantes desde Excel y capturo cotizaciones. Antes de guardar cualquier cosa te muestro qué haré para que lo confirmes.',
+  admin: 'Soy tu agente: pídeme lo que necesites y lo hago contigo. Creo cursos del catálogo con su examen, cursos en línea del Campus con IA (escríbeme el tema o adjunta un PDF o Word), doy de alta empresas y alumnos, asigno cursos, creo cupones y abro cualquier sección del panel. También consulto qué cursos hemos dado (por curso, empresa o mes), doy de alta empresas, creo exámenes con IA, te doy el resumen del día, busco participantes, descargo constancias, otorgo tokens, cargo participantes desde Excel y capturo cotizaciones. Antes de guardar cualquier cosa te muestro qué haré para que lo confirmes.',
   estudiante: 'Puedo mostrarte tus constancias, decirte qué exámenes tienes pendientes, cuántos tokens tienes y tomar tus datos para cotizar un curso.',
 }
 
@@ -65,6 +74,30 @@ export function saludo(rol, ctx) {
 function intencionPorReglas(texto, rol) {
   const n = normalizar(texto)
   if (rol === 'admin') {
+    const cc = texto.match(/(?:cr[eé]a(?:r|me)?|arma(?:r|me)?|genera(?:r|me)?|haz(?:me)?|dise[ñn]a(?:r|me)?)\s+(?:un |el )?curso\s+(?:en l[ií]nea |online |del campus |autogestivo |virtual )(?:de |sobre |para )?(.+)/i)
+    if (cc) return { intencion: 'crear_curso_campus', args: { tema: limpiarNombre(cc[1].replace(/\s+(de|con)\s+\d+\s*horas?.*$/i, '')), horas: Number((texto.match(/(\d{1,2})\s*horas?/) || [])[1]) || null } }
+    const cur = texto.match(/(?:cr[eé]a(?:r|me)?|da(?:r)? de alta|agrega(?:r)?|registra(?:r)?)\s+(?:el |un |nuevo )?curso\s+(?:de |llamado |nuevo )?(.+)/i)
+    if (cur) {
+      const resto = cur[1]
+      const horas = Number((resto.match(/(\d{1,3})\s*h(?:oras?|rs?)?\b/) || [])[1]) || null
+      const ex = resto.match(/examen(?: de)?\s*(\d{1,2})?/i)
+      const nombre = limpiarNombre(resto.split(/\s+(?:de|con|en)\s+\d|\s+con examen|,/i)[0])
+      return { intencion: 'crear_curso', args: { nombre, horas, modalidad: /online|en linea|zoom|virtual/.test(n) ? 'online' : 'presencial', examen_preguntas: ex ? Number(ex[1]) || 10 : 0 } }
+    }
+    const alu = texto.match(/(?:[Dd]a(?:r)? de alta|[Rr]egistra(?:r)?|[Aa]grega(?:r)?|[Cc]rea(?:r)?)\s+(?:al |a la |a |un |una )?(?:alumno|alumna|participante|estudiante)?\s*:?\s*([A-ZÁÉÍÓÚÑ][\wáéíóúñ]+(?: [A-ZÁÉÍÓÚÑ][\wáéíóúñ]+){1,4})(.*)$/)
+    if (alu && /@|alumn|particip|estudiant|de alta a/i.test(texto) && !/empresa\s/i.test(texto.slice(0, 40))) {
+      const emp = (alu[2].match(/(?:^|,|\s)(?:de|en|para) (?:la empresa )?([A-ZÁÉÍÓÚÑ][^,@]{2,50})$/) || [])[1]
+      return { intencion: 'alta_participante', args: { nombre: alu[1], correo: extraerCorreo(texto), whatsapp: extraerTelefono(texto), empresa: emp || null } }
+    }
+    const asg = texto.match(/asigna(?:r|le|les)?\s+(?:el curso (?:de )?)?(.+?)\s+a\s+(?:todos los empleados de |todo el personal de |los empleados de |la empresa )?(.+)$/i)
+    if (asg) return { intencion: 'asignar_curso', args: { curso: limpiarNombre(asg[1]), empresa: limpiarNombre(asg[2]) } }
+    const cup = texto.match(/cup[oó]n\s+([A-Z0-9_-]{3,20})\b/i)
+    if (cup && /(crea|genera|haz|nuevo|da de alta)/.test(n)) {
+      const pct = texto.match(/(\d{1,2})\s*%/); const monto = texto.match(/\$\s*(\d+)/)
+      return { intencion: 'crear_cupon', args: { codigo: cup[1].toUpperCase(), tipo: monto && !pct ? 'monto' : 'porcentaje', valor: Number((pct || monto || [])[1]) || null, usos: Number((texto.match(/(\d+)\s*usos/) || [])[1]) || null } }
+    }
+    const ir = texto.match(/(?:ll[eé]vame|ve|vamos|abre|abrir|ir)\s+(?:a|al|a la)?\s*(?:secci[oó]n (?:de )?)?(.+)/i)
+    if (ir && rutaSeccion(ir[1])) return { intencion: 'ir_a', args: { seccion: ir[1] } }
     if (/(curso|capacitacion)e?s? .*(hemos|habemos|se han|hayamos|dimos|dado|impartid|realizad)|(hemos|que) (dado|impartido)|cursos (dados|impartidos)/.test(n)) {
       const anio = (texto.match(/\b(20\d\d)\b/) || [])[1]
       const mes = MESES.findIndex(m => n.includes(m))
@@ -143,7 +176,7 @@ function argsTokens(texto) {
 // estado: objeto mutable que vive mientras dure la conversación.
 export async function procesar({ texto = '', archivo = null, rol, ctx, estado, historial }) {
   try {
-    if (archivo) return await importarArchivo({ archivo, rol, ctx, estado })
+    if (archivo) return await importarArchivo({ archivo, rol, ctx, estado, texto })
 
     // ¿Hay una pregunta abierta del asistente?
     if (estado.esperandoEmpresaImport && rol === 'admin') return await elegirEmpresaImport({ texto, ctx, estado })
@@ -208,6 +241,17 @@ async function ejecutar(intencion, args, c) {
     case 'cursos_impartidos': return await agenteCursos(args)
     case 'crear_empresa': return await agenteEmpresa(args, c)
     case 'crear_examen': return await agenteExamen(args, c)
+    case 'crear_curso': return await agenteCrearCurso(args, c)
+    case 'crear_curso_campus': return await agenteCursoCampus(args, c)
+    case 'alta_participante': return await agenteAlumno(args, c)
+    case 'asignar_curso': return await agenteAsignar(args, c)
+    case 'crear_cupon': return await agenteCupon(args, c)
+    case 'ir_a': {
+      const ruta = rutaSeccion(args.seccion || '')
+      if (!ruta) return [bot('¿Qué sección abro? Por ejemplo: empresas, participantes, certificados, cotizaciones o Campus.')]
+      ctx.irA?.(ruta)
+      return [bot('Listo, te llevé ahí.')]
+    }
     default: return [bot(AYUDA[rol])]
   }
 }
@@ -277,9 +321,136 @@ async function agenteExamenCurso(curso, n, enfoque, c) {
   })]
 }
 
+// ── Crear curso del catálogo (con examen opcional) ──
+async function agenteCrearCurso(a, c) {
+  const nombre = limpiarNombre(a.nombre)
+  if (!nombre) return [bot('¿Cómo se llama el curso? Ejemplo: "Crea el curso Lean Manufacturing de 16 horas con examen de 10 preguntas".')]
+  const horas = Math.min(200, Math.max(1, Number(a.horas) || 8))
+  const familias = await familiasCursos()
+  const familia = adivinarFamilia(familias, a.familia, nombre)
+  const nExamen = Math.min(30, Math.max(0, Number(a.examen_preguntas) || 0))
+  const filas = [['Curso', nombre], ['Duración', `${horas} horas`], ['Modalidad', a.modalidad === 'online' ? 'En línea (Zoom)' : 'Presencial'], ['Familia', familia?.nombre || '—'], ['Examen', nExamen ? `${nExamen} preguntas con IA (las revisas antes de guardar)` : 'Sin examen por ahora']]
+  const crear = async fam => {
+    const curso = await crearCursoCatalogo({ nombre, horas, modalidad: a.modalidad, familia: fam, temario: a.temario })
+    const listo = bot(`Listo, "${curso.nombre}" quedó en el catálogo con la clave ${curso.clave_interna || '—'}.`, {
+      acciones: [
+        !nExamen && { etiqueta: 'Crearle examen de 10 preguntas', ejecutar: async () => agenteExamenCurso(curso, 10, a.temario, c) },
+        { etiqueta: 'Ver catálogo', secundaria: true, ejecutar: async () => { c.ctx.irA?.('/admin/cursos'); return [] } },
+      ].filter(Boolean),
+    })
+    if (!nExamen) return [listo]
+    return [listo, ...(await agenteExamenCurso(curso, nExamen, a.temario, c))]
+  }
+  return [bot('Voy a crear este curso en el catálogo:', {
+    tabla: { columnas: ['Dato', 'Valor'], filas },
+    acciones: [
+      { etiqueta: 'Crear curso', ejecutar: async () => crear(familia) },
+      ...familias.filter(f => f.id !== familia?.id).slice(0, 3).map(f => ({ etiqueta: `Usar familia ${f.nombre}`, secundaria: true, ejecutar: async () => crear(f) })),
+      { etiqueta: 'Cancelar', secundaria: true, ejecutar: async () => [bot('Cancelado, no creé nada.')] },
+    ],
+  })]
+}
+
+// ── Curso en línea del Campus con IA ──
+async function agenteCursoCampus(a, c, archivos = []) {
+  const tema = limpiarNombre(a.tema)
+  if (!tema && !archivos.length) return [bot('¿De qué tema hago el curso en línea? También puedes adjuntarme un PDF o Word y escribir "crea el curso".')]
+  const horas = Math.min(40, Math.max(1, Number(a.horas) || 3))
+  const nivel = ['Básico', 'Intermedio', 'Avanzado'].find(x => normalizar(x) === normalizar(a.nivel || '')) || 'Intermedio'
+  const filas = [['Tema', tema || archivos.map(x => x.name).join(', ')], ['Duración', `${horas} horas`], ['Nivel', nivel], ['Fuente', archivos.length ? `Tus documentos (${archivos.length})` : 'Investigación en la web con IA'], ['Incluye', 'Presentaciones narradas, juegos de reforzamiento y caso final']]
+  if (a.publico) filas.push(['Dirigido a', a.publico])
+  if (a.instrucciones) filas.push(['Enfoque', a.instrucciones])
+  return [bot('Voy a crear este curso en línea con IA. Queda como borrador para que lo revises antes de publicarlo:', {
+    tabla: { columnas: ['Dato', 'Valor'], filas },
+    acciones: [
+      { etiqueta: 'Crear curso con IA', ejecutar: async () => {
+        const { crearCursoConIA, JUEGOS } = await import('../lib/campusIA.js')
+        const r = await crearCursoConIA({
+          archivos, titulo: tema, horas, nivel, publico: a.publico || '', juegos: Object.keys(JUEGOS), caso: true, diasParaTerminar: 30,
+          web: { activo: !archivos.length, consulta: [tema, a.instrucciones].filter(Boolean).join('. ') },
+        })
+        return [bot(`Listo, quedó el borrador "${r.curso.titulo}"${r.fallidas ? ` (${r.fallidas} lección(es) quedaron para completar a mano)` : ''}. Revísalo, ajusta lo que quieras y publícalo desde Campus.${r.avisos.length ? `\n${r.avisos.slice(0, 3).join('\n')}` : ''}`, {
+          acciones: [{ etiqueta: 'Abrir el Campus', ejecutar: async () => { c.ctx.irA?.('/admin/autogestivos'); return [] } }],
+        })]
+      } },
+      { etiqueta: 'Cancelar', secundaria: true, ejecutar: async () => [bot('Cancelado, no creé nada.')] },
+    ],
+  })]
+}
+
+// ── Alta de alumno ──
+async function agenteAlumno(a, c) {
+  const nombre = limpiarNombre(a.nombre)
+  if (!nombre) return [bot('¿Cómo se llama la persona? Ejemplo: "Da de alta a Ana Ruiz, ana@novares.com, 4421234567, de Novares".')]
+  const opciones = a.empresa ? await elegirEmpresa(a.empresa) : []
+  const mostrar = empresa => [bot('Voy a dar de alta a esta persona con acceso al portal de estudiante:', {
+    tabla: { columnas: ['Dato', 'Valor'], filas: [['Nombre', nombre], ['Correo', a.correo || '—'], ['WhatsApp', a.whatsapp || '—'], ['Empresa', empresa?.nombre || 'Particular'], ['Puesto', a.puesto || '—']] },
+    acciones: [
+      { etiqueta: 'Dar de alta', ejecutar: async () => {
+        const p = await altaParticipante({ nombre, correo: a.correo, whatsapp: a.whatsapp, puesto: a.puesto, empresa })
+        return [bot(`Listo, ${p.nombre} ya tiene acceso. Compártele sus datos:`, {
+          tabla: { columnas: ['Dato', 'Valor'], filas: [['ID', p.id_empleado], ['Contraseña', p.clave], ['Portal', `${window.location.origin}/estudiante/acceso`]] },
+        })]
+      } },
+      { etiqueta: 'Cancelar', secundaria: true, ejecutar: async () => [bot('Cancelado, no di de alta a nadie.')] },
+    ],
+  })]
+  if (a.empresa && opciones.length > 1 && !opciones.some(e => normalizar(e.nombre) === normalizar(a.empresa))) {
+    return [bot(`¿De cuál empresa es ${nombre}?`, { acciones: opciones.slice(0, 4).map(e => ({ etiqueta: e.nombre, ejecutar: async () => mostrar(e) })) })]
+  }
+  if (a.empresa && !opciones.length) return [bot(`No encontré la empresa "${a.empresa}". Créala primero ("Crea la empresa ${a.empresa}") o dime el nombre como está registrada.`)]
+  return mostrar(opciones.find(e => normalizar(e.nombre) === normalizar(a.empresa || '')) || opciones[0] || null)
+}
+
+// ── Asignar curso a empleados ──
+async function agenteAsignar(a, c) {
+  if (!a.curso || !a.empresa) return [bot('Dime el curso y la empresa. Ejemplo: "Asigna Core Tools a todos los empleados de Novares" o "Asigna AMEF a Juan Pérez y Ana Ruiz de Novares".')]
+  const cursos = await buscarCursoCatalogo(a.curso)
+  if (!cursos.length) return [bot(`No encontré el curso "${a.curso}" en el catálogo.`)]
+  const empresas = await elegirEmpresa(a.empresa)
+  if (!empresas.length) return [bot(`No encontré la empresa "${a.empresa}".`)]
+  const curso = cursos.find(x => normalizar(x.nombre) === normalizar(a.curso)) || cursos[0]
+  const empresa = empresas.find(e => normalizar(e.nombre) === normalizar(a.empresa)) || empresas[0]
+  const { elegidos, noEncontrados } = await prepararAsignacion({ empresa, curso, personas: a.personas })
+  if (!elegidos.length) return [bot(`${empresa.nombre} no tiene empleados registrados${a.personas ? ' con esos nombres' : ''}. Súbelos primero adjuntando su Excel.`)]
+  return [bot(`Voy a asignar "${curso.nombre}" a ${plural(elegidos.length, 'persona', 'personas')} de ${empresa.nombre} y darles acceso al examen:${noEncontrados.length ? `\nNo encontré a: ${noEncontrados.join(', ')}.` : ''}`, {
+    tabla: { columnas: ['Nombre', 'ID'], filas: elegidos.slice(0, 20).map(e => [e.nombre, e.id_empleado || '—']), nota: elegidos.length > 20 ? `y ${elegidos.length - 20} más` : '' },
+    acciones: [
+      { etiqueta: 'Asignar', ejecutar: async () => {
+        const r = await guardarAsignacion({ empresa, curso, elegidos, fecha: /^\d{4}-\d{2}-\d{2}$/.test(a.fecha || '') ? a.fecha : null })
+        return [bot(`Listo: ${plural(r.nuevos, 'asignación nueva', 'asignaciones nuevas')}${r.yaEstaban ? ` (${r.yaEstaban} ya lo tenían)` : ''}. Ya pueden presentar el examen desde su portal.`)]
+      } },
+      { etiqueta: 'Cancelar', secundaria: true, ejecutar: async () => [bot('Cancelado.')] },
+    ],
+  })]
+}
+
+// ── Cupón del Campus ──
+async function agenteCupon(a, c) {
+  const codigo = String(a.codigo || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '')
+  const valor = Number(a.valor)
+  if (!codigo || !valor) return [bot('Dime el código y el descuento. Ejemplo: "Crea el cupón BIENVENIDA de 20%" o "Crea el cupón HCD500 de $500 con 10 usos".')]
+  const tipo = a.tipo === 'monto' ? 'monto' : 'porcentaje'
+  if (tipo === 'porcentaje' && valor > 100) return [bot('El porcentaje no puede ser mayor a 100.')]
+  const cursos = a.curso ? await buscarCursoCampus(a.curso) : []
+  const autogestivo = cursos[0] || null
+  return [bot('Voy a crear este cupón del Campus:', {
+    tabla: { columnas: ['Dato', 'Valor'], filas: [['Código', codigo], ['Descuento', tipo === 'monto' ? `$${valor}` : `${valor}%`], ['Curso', autogestivo?.titulo || 'Todos'], ['Usos', a.usos || 'Ilimitados'], ['Vigencia', a.vigencia || 'Sin fecha límite']] },
+    acciones: [
+      { etiqueta: 'Crear cupón', ejecutar: async () => { await crearCupon({ codigo, tipo, valor, autogestivo, usos: a.usos, vigencia: a.vigencia }); return [bot(`Listo, el cupón ${codigo} ya funciona en el Campus.`)] } },
+      { etiqueta: 'Cancelar', secundaria: true, ejecutar: async () => [bot('Cancelado.')] },
+    ],
+  })]
+}
+
 // ── Importar empleados desde Excel ──
-async function importarArchivo({ archivo, rol, ctx, estado }) {
+async function importarArchivo({ archivo, rol, ctx, estado, texto = '' }) {
   if (rol === 'estudiante') return [bot('Desde tu portal no puedo cargar archivos. Si necesitas algo, escríbeme.')]
+  if (rol === 'admin' && /\.(pdf|docx|txt|md)$/i.test(archivo.name)) {
+    const tema = (texto.match(/curso (?:en l[ií]nea |online )?(?:de |sobre )?(.+?)(?:\s+de\s+\d+\s*horas?|$)/i) || [])[1] || archivo.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ')
+    const horas = Number((texto.match(/(\d{1,2})\s*horas?/) || [])[1]) || 3
+    return agenteCursoCampus({ tema: limpiarNombre(tema), horas, instrucciones: texto }, { rol, ctx, estado }, [archivo])
+  }
   if (!/\.(xlsx|xls|csv)$/i.test(archivo.name)) return [bot('Solo puedo leer archivos de Excel (.xlsx, .xls) o CSV.')]
   if (archivo.size > 5 * 1024 * 1024) return [bot('El archivo pesa más de 5 MB. Divide la lista en partes más pequeñas.')]
   const { filas } = await leerArchivoEmpleados(archivo)

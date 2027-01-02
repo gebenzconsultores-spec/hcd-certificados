@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { entrarEmpresa } from '../lib/sesion'
 import { AccesoCristal, estiloCampo, estiloLabel } from '../components/Cristal.jsx'
+import { AvisoSesionExpirada } from '../components/VigilanteSesion.jsx'
 
 const WA_SOPORTE = '522223549353'
 const COMO_LLEGO_OPCIONES = [
@@ -12,7 +13,7 @@ const COMO_LLEGO_OPCIONES = [
 
 export default function EmpresaAcceso() {
   const navigate = useNavigate()
-  const [modo, setModo] = useState('elegir') // elegir | registro | login | exito
+  const [modo, setModo] = useState(() => new URLSearchParams(window.location.search).get('expirada') === '1' ? 'login' : 'elegir') // elegir | registro | login | exito
   const [credenciales, setCredenciales] = useState(null) // {id_empresa, password, empData}
   const [error, setError] = useState('')
   const [showPwd, setShowPwd] = useState(false)
@@ -157,6 +158,7 @@ export default function EmpresaAcceso() {
               <h1 className="cr-titulo" style={{ fontSize: 26, marginBottom: 4 }}>Acceso de cliente</h1>
               <p style={{ color: 'var(--cr-suave)', fontSize: 14, marginBottom: 24 }}>Ingresa con tu ID de empresa</p>
 
+              <AvisoSesionExpirada />
               {error && <div style={errBox}>{error}</div>}
 
               <label style={lbl}>ID de empresa</label>

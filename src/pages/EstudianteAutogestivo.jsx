@@ -1,3 +1,4 @@
+import { contenidoCampus } from '../lib/campus'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -9,6 +10,18 @@ import { resumenRuleta, diasRestantes } from '../lib/ruleta'
 import './estudiante.css'
 
 // Aula del curso autogestivo: temario a la izquierda, lección a la derecha.
+// Lecciones completas: las entrega el servidor solo si la inscripción está pagada (api/campus.js).
+// Mientras la función no exista, se leen como antes.
+async function cargarLecciones(cursoId) {
+  const r = await contenidoCampus('lecciones', cursoId)
+  if (r.sin_servidor) {
+    const d = await supabase.from('autogestivo_lecciones').select('*').eq('autogestivo_id', cursoId).order('orden').order('created_at')
+    return { data: d.data || [], error: d.error }
+  }
+  if (r.sesion_vencida) return { data: [], servidor: true, ok: false }
+  return { data: r.ok ? r.lecciones || [] : [], servidor: true, ok: !!r.ok }
+}
+
 export default function EstudianteAutogestivo() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -30,7 +43,7 @@ export default function EstudianteAutogestivo() {
     ;(async () => {
       const [c, l, p, ins] = await Promise.all([
         supabase.from('autogestivos').select('*').eq('id', id).maybeSingle(),
-        supabase.from('autogestivo_lecciones').select('*').eq('autogestivo_id', id).order('orden').order('created_at'),
+        cargarLecciones(id),
         supabase.from('autogestivo_progreso').select('leccion_id, respuesta').eq('participante_id', est.id).eq('autogestivo_id', id),
         misInscripciones(est.id),
       ])
@@ -41,6 +54,12 @@ export default function EstudianteAutogestivo() {
         const hoy = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Mexico_City' })
         const { data: mems } = await supabase.from('membresias_alumno').select('periodo_fin').eq('participante_id', est.id).eq('estado', 'activa')
         acceso = (mems || []).some(m => !m.periodo_fin || String(m.periodo_fin).slice(0, 10) >= hoy)
+      }
+      // El servidor tiene la última palabra: si no confirma el pago, no entrega el contenido
+      if (acceso && l.servidor && !l.ok) {
+        setCurso(c.data)
+        setBloqueo({ texto: 'No pudimos confirmar tu acceso a este curso. Por seguridad, sal y vuelve a entrar con tu contraseña.', accion: { href: `/estudiante/acceso?siguiente=${encodeURIComponent(`/estudiante/curso/${id}`)}`, texto: 'Volver a entrar' } })
+        return
       }
       if (!acceso) {
         setCurso(c.data)

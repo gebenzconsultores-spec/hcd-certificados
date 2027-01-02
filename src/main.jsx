@@ -1,6 +1,7 @@
 import React, { Suspense, lazy } from 'react'
 import ReactDOM from 'react-dom/client'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import VigilanteSesion from './components/VigilanteSesion.jsx'
 import './styles/cristal.css'
 import './styles/legado.css'
 import { AuthProvider } from './hooks/useAuth.jsx'
@@ -80,6 +81,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <AuthProvider>
       <BrowserRouter>
+        <VigilanteSesion />
         <Suspense fallback={<Cargando />}>
         <Routes>
           {/* ── PÚBLICAS ── */}
