@@ -1,0 +1,13 @@
+.vp { position: fixed; inset: 0; z-index: 2000; background: #2a2226; display: flex; flex-direction: column; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.vp-cab { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; background: #1a1114; color: #fff; }
+.vp-cab div:first-child { display: grid; min-width: 0; } .vp-cab b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .vp-cab small { color: rgba(255,255,255,.65); font-size: 12px; }
+.vp-acc { display: flex; align-items: center; gap: 6px; }
+.vp-acc button { min-width: 40px; min-height: 40px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #fff; font: 700 16px Inter, sans-serif; cursor: pointer; }
+.vp-acc span { min-width: 48px; text-align: center; font-size: 13px; }
+.vp-acc .vp-cerrar { padding: 0 16px; background: #8B1A1A; border-color: #8B1A1A; font-size: 14px; }
+.vp-hojas { flex: 1; overflow: auto; padding: 16px; display: grid; justify-items: center; gap: 14px; align-content: start; transition: filter .15s; }
+.vp-hoja { background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.4); pointer-events: none; }
+.vp-oculto { filter: blur(28px) brightness(.4); }
+.vp-aviso { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); background: #1a1114; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 13px; }
+.vp-cargando, .vp-error { color: #fff; margin-top: 40px; }
+@media print { .vp, .vp * { display: none !important; } body::after { content: 'Este manual es solo de consulta en línea.'; } }

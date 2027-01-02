@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { borrarPase, inicioSesionPortal, inicioAdmin, borrarInicioAdmin, vencida } from '../lib/sesion'
+import { sesionAdminVigente, olvidarSesionAdmin } from '../lib/permisos'
 
 // Cierra la sesión a las 2 horas de haber entrado: empresa, alumno y administrador.
 export default function VigilanteSesion() {
@@ -26,6 +27,12 @@ export default function VigilanteSesion() {
           await supabase.auth.signOut().catch(() => {})
           borrarInicioAdmin()
           navigate('/login?expirada=1', { replace: true })
+          return
+        }
+        if (data?.session && !(await sesionAdminVigente())) {
+          await supabase.auth.signOut().catch(() => {})
+          borrarInicioAdmin(); olvidarSesionAdmin()
+          navigate('/login?otra=1', { replace: true })
         }
       }
     }
@@ -41,7 +48,8 @@ export default function VigilanteSesion() {
 
 // Aviso en las pantallas de acceso cuando la sesión se cerró por tiempo
 export function AvisoSesionExpirada() {
-  const expirada = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('expirada') === '1'
-  if (!expirada) return null
+  const q = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams()
+  if (q.get('otra') === '1') return <div className="cr-aviso-info" role="status" style={{ fontSize: 14 }}>Tu cuenta se abrió en otro dispositivo o navegador, así que cerramos esta sesión. Solo puede haber una abierta a la vez.</div>
+  if (q.get('expirada') !== '1') return null
   return <div className="cr-aviso-info" role="status" style={{ fontSize: 14 }}>Por seguridad tu sesión se cerró después de 2 horas. Vuelve a entrar.</div>
 }

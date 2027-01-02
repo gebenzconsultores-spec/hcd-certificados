@@ -1,4 +1,5 @@
 import { contenidoCampus } from '../lib/campus'
+import VisorProtegido, { pdfProtegido } from '../components/VisorProtegido.jsx'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
@@ -189,6 +190,19 @@ export default function EstudianteAutogestivo() {
   )
 }
 
+// Manual de la lección: solo consulta en línea (visor protegido con marca de agua)
+function BotonVisor({ leccion }) {
+  const [abierto, setAbierto] = useState(false)
+  let alumno = null
+  try { alumno = JSON.parse(sessionStorage.getItem('estudiante_portal') || 'null') } catch (_) {}
+  return (
+    <>
+      <button type="button" className="cr-btn-sec" style={{ marginTop: 14 }} onClick={() => setAbierto(true)}>📘 Consultar manual</button>
+      {abierto && <VisorProtegido titulo={leccion.titulo} alumno={alumno} cargar={() => pdfProtegido({ accion: 'archivo', leccion_id: leccion.id })} onCerrar={() => setAbierto(false)} />}
+    </>
+  )
+}
+
 function Contenido({ l, curso, progreso, listoParaExamen, faltan, guardando, onCompletar }) {
   const [texto, setTexto] = useState(progreso?.respuesta || '')
   useEffect(() => { setTexto(progreso?.respuesta || '') }, [l.id])
@@ -203,7 +217,8 @@ function Contenido({ l, curso, progreso, listoParaExamen, faltan, guardando, onC
   )
 
   const video = l.video_url ? <Video url={l.video_url} titulo={l.titulo} /> : (l.tipo === 'video' ? <div className="est-video est-video-vacio">El video de esta lección estará disponible muy pronto.</div> : null)
-  const material = l.archivo_url ? <a className="cr-btn-sec" href={l.archivo_url} target="_blank" rel="noopener noreferrer" style={{ marginTop: 14 }}>{l.tipo === 'archivo' ? 'Descargar manual' : /\.xlsx?$/i.test(l.archivo_url) ? 'Descargar formato (Excel)' : 'Descargar material'}</a>
+  const material = l.visor ? <BotonVisor leccion={l} />
+    : l.archivo_url ? <a className="cr-btn-sec" href={l.archivo_url} target="_blank" rel="noopener noreferrer" style={{ marginTop: 14 }}>{l.tipo === 'archivo' ? 'Descargar material' : /\.xlsx?$/i.test(l.archivo_url) ? 'Descargar formato (Excel)' : 'Descargar material'}</a>
     : l.tipo === 'archivo' ? <p className="cr-suave" style={{ marginTop: 14 }}>El archivo estará disponible muy pronto.</p> : null
 
   const juego = l.juego?.tipo ? <Juego juego={l.juego} /> : null

@@ -157,6 +157,24 @@ const respuestas = {
   },
 }
 
+// Cuenta nueva de colaborador del panel (solo el administrador principal)
+async function crearCuentaAdmin(req, b) {
+  const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '')
+  const anon = llavePublica()
+  const p = await fetch(`${urlSupabase()}/rest/v1/rpc/admin_es_principal`, { method: 'POST', headers: { apikey: anon, authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: '{}' })
+  if (!p.ok || (await p.json()) !== true) return { error: 'Solo el administrador principal puede crear cuentas.' }
+  const email = String(b.email || '').trim().toLowerCase()
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Correo inválido.' }
+  const clave = `HCD-${crypto.randomBytes(5).toString('base64url')}`
+  let llave = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY
+  const h = { apikey: llave, 'content-type': 'application/json' }
+  if (!/^sb_/.test(llave)) h.authorization = `Bearer ${llave}`
+  const r = await fetch(`${urlSupabase()}/auth/v1/admin/users`, { method: 'POST', headers: h, body: JSON.stringify({ email, password: clave, email_confirm: true }) })
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) return { error: /already/i.test(j?.msg || j?.message || '') ? 'Ese correo ya tiene cuenta; solo asígnale permisos.' : (j?.msg || j?.message || `Error ${r.status}`) }
+  return { ok: true, email, clave }
+}
+
 export default async function handler(req, res) {
   res.setHeader('cache-control', 'no-store')
   if (req.method === 'GET') return res.status(200).json(await respuestas.estado())
@@ -166,6 +184,10 @@ export default async function handler(req, res) {
   if (typeof b === 'string') { try { b = JSON.parse(b) } catch (_) { b = {} } }
   b = b || {}
   const accion = String(b.accion || '')
+  if (accion === 'admin_crear_cuenta') {
+    if (!sesionConfigurada()) return res.status(200).json({ error: 'Falta la llave secreta de Supabase en Vercel.' })
+    try { return res.status(200).json(await crearCuentaAdmin(req, b)) } catch (e) { return res.status(500).json({ error: e.message }) }
+  }
   if (!respuestas[accion] || accion === 'estado') return res.status(400).json({ error: 'Acción desconocida' })
 
   // Sin llave secreta en Vercel: el portal usa su método anterior (no se rompe nada).

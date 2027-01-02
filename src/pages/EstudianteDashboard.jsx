@@ -3,6 +3,10 @@ import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { borrarPase } from '../lib/sesion'
 import PerfilCompetencia from './estudiante/PerfilCompetencia.jsx'
+import { CabeceraAlumno, seccionesAlumno, tituloAlumno } from './estudiante/NavAlumno.jsx'
+import { NavEmpresa } from './empresa/NavEmpresa.jsx'
+import Comunidad from './estudiante/Comunidad.jsx'
+import VisorProtegido, { pdfProtegido } from '../components/VisorProtegido.jsx'
 import { LinkTerminos } from './TerminosPrivacidad.jsx'
 import EvaluacionCursoForm from './EvaluacionCursoForm.jsx'
 import ModalCompartirLogro from './CompartirLogro.jsx'
@@ -38,7 +42,8 @@ export default function EstudianteDashboard() {
   const [cursosDisponibles, setCursosDisponibles] = useState([])
   const [asignaciones, setAsignaciones] = useState([])
   const [loading, setLoading] = useState(true)
-  const [tab, setTab] = useState('certificados')
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('seccion') || 'inicio')
+  const [menuAbierto, setMenuAbierto] = useState(false)
   const [verBeneficios, setVerBeneficios] = useState(false)
   const [modalDatos, setModalDatos] = useState(false)
   const [compartirCert, setCompartirCert] = useState(null)
@@ -152,7 +157,7 @@ export default function EstudianteDashboard() {
   // El asistente respeta las mismas reglas de descarga que la pestaña de certificados
   const ctxAsistente = {
     estudiante,
-    irA: t => { if (t === 'recompensas') { setVerBeneficios(true); return } setTab(t); window.scrollTo({ top: 0, behavior: 'smooth' }) },
+    irA: t => { setTab(t); window.scrollTo({ top: 0, behavior: 'smooth' }) },
     descargarConstancia: async cert => {
       if (conMembresia) { await intentarDescargar(cert); return null }
       if (esDeEmpresa) return 'Tu constancia la descarga el área de Recursos Humanos de tu empresa. Pídesela a ellos o consúltala con el QR.'
@@ -169,43 +174,25 @@ export default function EstudianteDashboard() {
         <svg width="20" height="20" viewBox="0 0 32 32" fill="#fff"><path d="M16 .396C7.164.396 0 7.56 0 16.396c0 2.885.755 5.598 2.078 7.946L.06 32l7.86-2.06A15.9 15.9 0 0016 32.396c8.836 0 16-7.164 16-16S24.836.396 16 .396zm0 29.2a13.2 13.2 0 01-6.72-1.84l-.48-.286-4.664 1.223 1.244-4.544-.313-.468A13.15 13.15 0 012.8 16.396C2.8 9.11 8.714 3.196 16 3.196S29.2 9.11 29.2 16.396 23.286 29.596 16 29.596zm7.24-9.87c-.397-.198-2.35-1.16-2.714-1.292-.364-.132-.63-.198-.895.199-.264.396-1.026 1.292-1.258 1.556-.232.264-.463.297-.86.099-.397-.198-1.676-.617-3.193-1.97-1.18-1.052-1.977-2.352-2.21-2.749-.231-.396-.025-.61.174-.807.179-.178.397-.463.596-.694.199-.232.264-.397.397-.661.132-.264.066-.496-.033-.694-.099-.198-.895-2.157-1.226-2.952-.323-.775-.65-.67-.895-.683l-.762-.013c-.264 0-.694.099-1.058.496-.364.397-1.39 1.359-1.39 3.317s1.423 3.849 1.622 4.113c.198.264 2.801 4.278 6.786 5.999.949.409 1.689.653 2.266.836.952.302 1.818.26 2.503.158.763-.114 2.35-.961 2.682-1.889.33-.928.33-1.723.231-1.889-.099-.165-.363-.264-.76-.462z"/></svg>
         Soporte
       </a>
-      {/* Header */}
-      <div className="cr-header" style={{ padding: '0 clamp(14px,4vw,32px)' }}>
-        <div style={{ maxWidth: 1080, margin: '0 auto', display: 'flex', justifyContent: 'space-between', alignItems: 'center', minHeight: 64, gap: 12, flexWrap: 'wrap', padding: '8px 0' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-            <span className="cr-marca-icono" aria-hidden="true" style={{ width: 36, height: 36, borderRadius: 11 }}><img src="/marca/logo-hcd-marca.webp" alt="" width="24" height="24" /></span>
-            <span style={{ color: 'var(--cr-ink)', fontFamily: 'var(--cr-titulo)', fontWeight: 800, fontSize: 15 }}>Hablando con Datos</span>
-            <span style={{ color: '#d1d5db' }}>|</span>
-            <span style={{ color: '#1e293b', fontWeight: 600, fontSize: 14 }}>{estudiante.nombre}</span>
-            {estudiante.id_empleado && (
-              <code style={{ background: '#eff6ff', color: '#1d4ed8', padding: '2px 8px', borderRadius: 4, fontSize: 11 }}>{estudiante.id_empleado}</code>
-            )}
-          </div>
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button onClick={() => setModalDatos(true)} style={{ background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, padding: '7px 16px', fontSize: 13, color: '#1d4ed8', cursor: 'pointer', fontWeight: 600 }}>
-              ✏️ Mis datos
-            </button>
-            <button onClick={salir} style={{ background: '#f1f5f9', border: '1px solid #e2e8f0', borderRadius: 8, padding: '7px 16px', fontSize: 13, color: '#475569', cursor: 'pointer' }}>
-              Cerrar sesión
-            </button>
-          </div>
-        </div>
-      </div>
-
-      <div className="cr-legado" style={{ maxWidth: 1080, margin: '0 auto', padding: 'clamp(16px,4vw,32px) clamp(14px,4vw,24px)' }}>
+      <CabeceraAlumno estudiante={estudiante} onMenu={() => setMenuAbierto(true)} onDatos={() => setModalDatos(true)} onSalir={salir} />
+      <div className="em-cuerpo em est-portal">
+        <NavEmpresa secciones={seccionesAlumno({ esDeEmpresa })} tab={tab} onCambiar={t => { setTab(t); window.scrollTo({ top: 0, behavior: 'smooth' }) }} abierto={menuAbierto} onCerrar={() => setMenuAbierto(false)} />
+      <main className="em-contenido cr-legado" id="contenido-alumno">
+        {tab !== 'inicio' && <div className="em-titulo"><h1>{tituloAlumno(tab, { esDeEmpresa })}</h1></div>}
+        {tab === 'inicio' && (<>
         <div style={{ marginBottom: 24 }}>
           <h1 className="cr-titulo" style={{ fontSize: 'clamp(28px,4vw,36px)' }}>Hola, {(estudiante.nombre || '').split(' ')[0]}</h1>
           <p className="cr-suave" style={{ fontSize: 14, marginTop: 6 }}>Tus exámenes, constancias y cursos. Si necesitas algo, pregúntale al Asistente HCD.</p>
           <div className="est-miembro">
             <span className={`est-miembro-chip${conMembresia ? ' activa' : ''}`}>{conMembresia ? `Miembro ${membresia.plan_nombre || ''}`.trim() : 'Sin membresía'}</span>
             <span className="est-miembro-chip">{estudiante.tokens_balance || 0} tokens</span>
-            <button type="button" className="est-miembro-btn" onClick={() => setVerBeneficios(true)}>{conMembresia ? 'Ver mis beneficios y recompensas' : 'Conoce todos los beneficios de ser miembro'}</button>
+            <button type="button" className="est-miembro-btn" onClick={() => setTab('recompensas')}>{conMembresia ? 'Ver mis beneficios y recompensas' : 'Conoce todos los beneficios de ser miembro'}</button>
           </div>
         </div>
 
         <PerfilCompetencia estudiante={estudiante} onActualizado={n => setEstudiante(e => { const x = { ...e, ...n }; try { sessionStorage.setItem('estudiante_portal', JSON.stringify(x)) } catch (_) {} return x })} />
 
-        {!loading && <PanelInicioEstudiante estudiante={estudiante} certificados={certificados} conMembresia={conMembresia} onVerMembresia={() => setVerBeneficios(true)} />}
+        {!loading && <PanelInicioEstudiante estudiante={estudiante} certificados={certificados} conMembresia={conMembresia} onVerMembresia={() => setTab('recompensas')} />}
 
         {/* Stats */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 14, marginBottom: 28 }}>
@@ -224,21 +211,10 @@ export default function EstudianteDashboard() {
         {/* Banner convocatoria (todos los alumnos) */}
         <BannerConvocatoriaEstudiante />
 
-        {/* Tabs */}
-        <div className="cr-nav" role="tablist" aria-label="Secciones" style={{ marginBottom: 20 }}>
-          {[
-            { id: 'certificados', label: '📜 Mis certificados' },
-            { id: 'examenes', label: '📊 Mis exámenes' },
-            { id: 'cursos', label: '🎓 Mis cursos' },
-            { id: 'vacantes', label: '👔 Vacantes' },
-            ...(!esDeEmpresa ? [{ id: 'desbloquear', label: '🔑 Activar curso pagado' }] : []),
-            ...(!esDeEmpresa ? [{ id: 'cotizaciones', label: '💼 Mis cotizaciones' }] : []),
-          ].map(t => (
-            <button key={t.id} type="button" role="tab" className="cr-nav-item" aria-selected={tab === t.id} onClick={() => setTab(t.id)}>
-              {t.label}
-            </button>
-          ))}
-        </div>
+        </>)}
+
+        {tab === 'comunidad' && <Comunidad estudiante={estudiante} />}
+        {tab === 'recompensas' && <RecompensasTab estudiante={estudiante} onActualizado={(nuevos) => setEstudiante(e => ({ ...e, ...nuevos }))} />}
 
         {/* TAB CERTIFICADOS */}
         {tab === 'certificados' && (
@@ -408,6 +384,7 @@ export default function EstudianteDashboard() {
             </div>
           </div>
         )}
+      </main>
       </div>
 
       {compartirCert && (
@@ -422,7 +399,7 @@ export default function EstudianteDashboard() {
       <div style={{ textAlign: 'center', padding: '20px 0 10px', borderTop: '1px solid #f1f5f9', marginTop: 24 }}>
         <LinkTerminos />
       </div>
-      <LanzadorAsistente rol="estudiante" ctx={ctxAsistente} abajo={84} onBloqueado={() => setVerBeneficios(true)} />
+      <LanzadorAsistente rol="estudiante" ctx={ctxAsistente} abajo={84} onBloqueado={() => setTab('recompensas')} />
     </div>
   )
 }
@@ -854,6 +831,7 @@ function BotonManualCurso({ estudiante, cursoId, cursoNombre, aprobado, onDescar
   const [manualUrl, setManualUrl] = useState(null)
   const [descargado, setDescargado] = useState(false)
   const [bajando, setBajando] = useState(false)
+  const [ver, setVer] = useState(false)
 
   useEffect(() => {
     let vivo = true
@@ -878,25 +856,22 @@ function BotonManualCurso({ estudiante, cursoId, cursoNombre, aprobado, onDescar
     if (!manualUrl || bajando) return
     setBajando(true)
     try {
-      window.open(manualUrl, '_blank', 'noopener')
       onDescargado && onDescargado()
-      await supabase.from('manuales_descargados').insert({ participante_id: estudiante.id, curso_id: cursoId, curso_nombre: cursoNombre })
+      if (!descargado) await supabase.from('manuales_descargados').insert({ participante_id: estudiante.id, curso_id: cursoId, curso_nombre: cursoNombre })
     } catch (_) {}
     setDescargado(true)
     setBajando(false)
   }
 
   if (!aprobado || !manualUrl) return null
+  // Los manuales se consultan en línea (visor protegido); ya no se descargan
   return (
     <div style={{ marginTop: 8 }}>
-      {descargado ? (
-        <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#f1f5f9', color: '#64748b', borderRadius: 7, padding: '6px 12px', fontSize: 12, fontWeight: 600 }}>✓ Manual descargado</div>
-      ) : (
-        <button onClick={descargar} disabled={bajando}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#0f766e', color: '#fff', border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
-          📘 {bajando ? 'Descargando...' : 'Descargar manual (1 vez)'}
-        </button>
-      )}
+      <button onClick={() => { setVer(true); descargar() }} disabled={bajando}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 6, background: '#0f766e', color: '#fff', border: 'none', borderRadius: 7, padding: '6px 14px', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>
+        📘 Consultar manual
+      </button>
+      {ver && <VisorProtegido titulo={`Manual · ${cursoNombre}`} alumno={estudiante} cargar={() => pdfProtegido({ accion: 'manual_curso', curso_id: cursoId })} onCerrar={() => setVer(false)} />}
     </div>
   )
 }

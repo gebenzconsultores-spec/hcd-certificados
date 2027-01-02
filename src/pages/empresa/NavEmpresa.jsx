@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import './empresa.css'
 
 const t = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
-const I = {
+export const I = {
   chispa: <svg {...t}><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" /></svg>,
   tablero: <svg {...t}><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>,
   personas: <svg {...t}><circle cx="9" cy="8" r="3.2" /><path d="M3 20a6 6 0 0 1 12 0" /><path d="M16 4.5a3 3 0 0 1 0 6M21 20a5.5 5.5 0 0 0-4-5.3" /></svg>,
@@ -24,6 +24,11 @@ const I = {
   matriz: <svg {...t}><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M3 9h18M3 15h18M9 3v18M15 3v18" /></svg>,
   escudo: <svg {...t}><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z" /><path d="m8.5 12 2.5 2.5 4.5-5" /></svg>,
   grafica: <svg {...t}><path d="M4 20V10M10 20V4M16 20v-7M22 20H2" /></svg>,
+  chat: <svg {...t}><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z" /><path d="M8.5 11h7M8.5 14.5h4" /></svg>,
+  trofeo: <svg {...t}><path d="M8 4h8v5a4 4 0 0 1-8 0z" /><path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6" /></svg>,
+  examen: <svg {...t}><path d="M9 3h6l1 2h3v16H5V5h3z" /><path d="m9 12 2 2 4-4" /></svg>,
+  regalo: <svg {...t}><rect x="3" y="8" width="18" height="5" rx="1" /><path d="M5 13v8h14v-8M12 8v13M12 8S10.5 3 8 4s-1 4 4 4c5 0 6.5-3 4-4s-4 4-4 4" /></svg>,
+  llave2: <svg {...t}><circle cx="8" cy="15" r="4" /><path d="m11 12 9-9M17 6l3 3" /></svg>,
   salir: <svg {...t} width="18" height="18"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" /></svg>,
 }
 
@@ -101,7 +106,7 @@ export function CabeceraEmpresa({ empresa, onMenu, onPassword, onEvaluar, onSali
 }
 
 // Menú lateral agrupado (escritorio) y cajón (celular)
-export function NavEmpresa({ tab, onCambiar, abierto, onCerrar }) {
+export function NavEmpresa({ tab, onCambiar, abierto, onCerrar, secciones = SECCIONES_EMPRESA }) {
   useEffect(() => {
     if (!abierto) return
     const esc = e => { if (e.key === 'Escape') onCerrar() }
@@ -110,7 +115,7 @@ export function NavEmpresa({ tab, onCambiar, abierto, onCerrar }) {
   }, [abierto, onCerrar])
   const lista = (
     <nav className="em-nav" aria-label="Secciones del portal">
-      {SECCIONES_EMPRESA.map((g, i) => (
+      {secciones.map((g, i) => (
         <div key={i} className="em-grupo">
           {g.titulo && <span className="em-grupo-titulo">{g.titulo}</span>}
           {g.items.map(it => (

@@ -5,6 +5,7 @@ import { logout } from '../lib/supabase'
 import { useEffect, useMemo, useRef, useState, Suspense } from 'react'
 import { LanzadorAsistente } from '../asistente/Asistente.jsx'
 import './admin-layout.css'
+import { cargarPermisos, puede, seccionDeRuta, esPrincipal } from '../lib/permisos'
 
 // ── Íconos de trazo (uno por sección) ──
 const trazo = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }
@@ -49,6 +50,7 @@ const GRUPOS = [
     { to: '/admin/participantes', label: 'Participantes', icon: I.personas },
     { to: '/admin/certificados', label: 'Certificados', icon: I.constancia },
     { to: '/admin/autogestivos', label: 'Campus autogestivo', icon: I.campus },
+    { to: '/admin/comunidad', label: 'Comunidad de alumnos', icon: I.chat },
     { to: '/admin/evaluaciones', label: 'Evaluaciones', icon: I.estrella },
     { to: '/admin/auditoria', label: 'Auditoría / ZIP', icon: I.caja },
   ] },
@@ -61,6 +63,7 @@ const GRUPOS = [
     { to: '/admin/seguimiento', label: 'Seguimiento comercial', icon: I.telescopio },
     { to: '/admin/ventas', label: 'Ventas y cobranza', icon: I.moneda },
     { to: '/admin/candidatos', label: 'Candidatos', icon: I.maletin },
+    { to: '/admin/marketing', label: 'Marketing', icon: I.chispa },
   ] },
   { id: 'membresias', titulo: 'Membresías y aliados', items: [
     { to: '/admin/recompensas', label: 'Recompensas y membresías', icon: I.regalo },
@@ -71,7 +74,7 @@ const GRUPOS = [
   { id: 'config', titulo: 'Configuración', items: [
     { to: '/admin/precios', label: 'Precios y catálogo', icon: I.etiqueta },
     { to: '/admin/cotizador-config', label: 'Config. cotizador', icon: I.ajustes },
-    { to: '/admin/equipo', label: 'Equipo y permisos', icon: I.candado },
+    { to: '/admin/equipo', label: 'Equipo y permisos', icon: I.candado, soloPrincipal: true },
     { to: '/admin/asistente', label: 'Asistente HCD', icon: I.chispa },
   ] },
 ]
@@ -87,6 +90,14 @@ export default function AdminLayout() {
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [cajonAbierto, setCajonAbierto] = useState(false)
+  const [permisos, setPermisos] = useState(null)
+  useEffect(() => { if (ses?.user?.email) cargarPermisos().then(setPermisos) }, [ses?.user?.email])
+  const permitido = it => {
+    if (!permisos) return true
+    if (it.soloPrincipal) return esPrincipal(permisos)
+    return puede(permisos, seccionDeRuta(it.to))
+  }
+  const grupos = GRUPOS.map(g => ({ ...g, items: g.items.filter(permitido) })).filter(g => g.items.length)
 
   useEffect(() => { if (!loading && !session) navigate('/login') }, [session, loading])
   useEffect(() => { setCajonAbierto(false); window.scrollTo(0, 0) }, [pathname])
@@ -111,12 +122,14 @@ export default function AdminLayout() {
   )
   if (!ses) return null
 
-  const ctxAsistente = { irA: destino => navigate(destino) }
+  const seccion = seccionDeRuta(pathname)
+  const sinPermiso = permisos && !(seccion === 'equipo' ? esPrincipal(permisos) : puede(permisos, seccion))
+  const ctxAsistente = { irA: destino => navigate(destino), permisos }
 
   return (
     <div className="adm cr-fondo cr-claro">
       <aside className="adm-lateral" aria-label="Menú del panel">
-        <Lateral email={ses.user?.email} onIr={() => setCajonAbierto(false)} onCambiarClave={() => navigate('/restablecer')} onSalir={() => { logout(); navigate('/login') }} />
+        <Lateral grupos={grupos} rol={permisos?.rol} email={ses.user?.email} onIr={() => setCajonAbierto(false)} onCambiarClave={() => navigate('/restablecer')} onSalir={() => { logout(); navigate('/login') }} />
       </aside>
 
       {cajonAbierto && (
@@ -124,7 +137,7 @@ export default function AdminLayout() {
           <div className="adm-velo" onClick={() => setCajonAbierto(false)} aria-hidden="true" />
           <aside className="adm-lateral adm-cajon">
             <button type="button" className="adm-cerrar" onClick={() => setCajonAbierto(false)} aria-label="Cerrar menú">{I.cerrar}</button>
-            <Lateral email={ses.user?.email} enfocar onIr={() => setCajonAbierto(false)} onCambiarClave={() => navigate('/restablecer')} onSalir={() => { logout(); navigate('/login') }} />
+            <Lateral grupos={grupos} rol={permisos?.rol} email={ses.user?.email} enfocar onIr={() => setCajonAbierto(false)} onCambiarClave={() => navigate('/restablecer')} onSalir={() => { logout(); navigate('/login') }} />
           </aside>
         </div>
       )}
@@ -150,7 +163,9 @@ export default function AdminLayout() {
           {loading && <BarraCarga />}
           {loading && tardando && <AvisoLento enLinea />}
           <Suspense fallback={<div className="adm-seccion-cargando">Cargando sección…</div>}>
-            <div key={pathname} className="adm-entra"><Outlet /></div>
+            <div key={pathname} className="adm-entra">{sinPermiso
+              ? <div className="cr-vidrio-fuerte" style={{ borderRadius: 20, padding: 28, textAlign: 'center' }}><h2 className="cr-titulo" style={{ margin: 0 }}>Sin acceso a esta sección</h2><p className="cr-suave">El administrador principal puede darte acceso desde Equipo y permisos.</p></div>
+              : <Outlet />}</div>
           </Suspense>
         </main>
       </div>
@@ -160,7 +175,7 @@ export default function AdminLayout() {
   )
 }
 
-function Lateral({ email, onIr, onCambiarClave, onSalir, enfocar }) {
+function Lateral({ grupos = GRUPOS, rol, email, onIr, onCambiarClave, onSalir, enfocar }) {
   const [busca, setBusca] = useState('')
   const [cerrados, setCerrados] = useState(() => { try { return JSON.parse(localStorage.getItem(CLAVE_GRUPOS) || '[]') } catch (_) { return [] } })
   const entrada = useRef(null)
@@ -182,7 +197,8 @@ function Lateral({ email, onIr, onCambiarClave, onSalir, enfocar }) {
     })
   }
 
-  const resultados = useMemo(() => busca.trim() ? TODAS.filter(it => norm(it.label + ' ' + (it.grupo || '')).includes(norm(busca.trim()))) : null, [busca])
+  const permitidas = useMemo(() => new Set(grupos.flatMap(g => g.items.map(i => i.to))), [grupos])
+  const resultados = useMemo(() => busca.trim() ? TODAS.filter(it => permitidas.has(it.to)).filter(it => norm(it.label + ' ' + (it.grupo || '')).includes(norm(busca.trim()))) : null, [busca])
   const iniciales = (email || 'A').split('@')[0].split(/[._-]/).map(x => x[0]).join('').slice(0, 2).toUpperCase()
 
   return (
@@ -203,7 +219,7 @@ function Lateral({ email, onIr, onCambiarClave, onSalir, enfocar }) {
         {resultados ? (
           resultados.length ? resultados.map(it => <Item key={it.to} it={it} onIr={() => { setBusca(''); onIr?.() }} detalle={it.grupo} />)
             : <p className="adm-vacio">Sin resultados para “{busca}”.</p>
-        ) : GRUPOS.map(g => (
+        ) : grupos.map(g => (
           <div key={g.id} className="adm-grupo">
             {g.titulo && (
               <button type="button" className="adm-grupo-titulo" aria-expanded={!cerrados.includes(g.id)} onClick={() => alternar(g.id)}>
@@ -217,7 +233,7 @@ function Lateral({ email, onIr, onCambiarClave, onSalir, enfocar }) {
 
       <div className="adm-usuario">
         <span className="adm-avatar" aria-hidden="true">{iniciales}</span>
-        <span className="adm-usuario-texto"><strong>Administrador</strong><small title={email}>{email}</small></span>
+        <span className="adm-usuario-texto"><strong>{rol === 'colaborador' ? 'Colaborador' : 'Administrador principal'}</strong><small title={email}>{email}</small></span>
         <button type="button" className="adm-icono" onClick={onCambiarClave} aria-label="Cambiar contraseña" title="Cambiar contraseña">{I.llave}</button>
         <button type="button" className="adm-icono" onClick={onSalir} aria-label="Cerrar sesión" title="Cerrar sesión">{I.salir}</button>
       </div>

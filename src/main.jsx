@@ -25,6 +25,9 @@ function cargar(fn) {
 }
 
 // Públicas
+const AdminPermisos = cargar(() => import('./pages/AdminPermisos.jsx'))
+const AdminMarketing = cargar(() => import('./pages/marketing/AdminMarketing.jsx'))
+const AdminComunidad = cargar(() => import('./pages/AdminComunidad.jsx'))
 const Bienvenida = cargar(() => import('./pages/Bienvenida.jsx'))
 const SitioInicio = cargar(() => import('./sitio/SitioInicio.jsx'))
 const PaginaRanking = cargar(() => import('./sitio/PaginaRanking.jsx'))
@@ -133,7 +136,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
             <Route path="solicitudes" element={<AdminSolicitudesAsistente />} />
             <Route path="asistente" element={<AdminAsistente />} />
             <Route path="autogestivos" element={<AdminAutogestivos />} />
-            <Route path="equipo" element={<AdminEquipo />} />
+            <Route path="equipo" element={<AdminPermisos />} />
+            <Route path="marketing" element={<AdminMarketing />} />
+            <Route path="comunidad" element={<AdminComunidad />} />
           </Route>
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

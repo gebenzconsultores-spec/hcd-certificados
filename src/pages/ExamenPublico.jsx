@@ -1,6 +1,7 @@
 import { useEffect, useState, useRef } from 'react'
 import { useParams } from 'react-router-dom'
 import { terminoAutogestivo } from '../lib/autogestivos'
+import { examenServidor, conClaves } from '../lib/examen'
 import { supabase, getExamenPorCurso, guardarResultadoExamen, crearParticipante, crearCertificado, siguienteConsecutivo } from '../lib/supabase'
 import ModalCompartirLogro from './CompartirLogro.jsx'
 
@@ -16,6 +17,7 @@ function mezclar(lista) {
 const mmss = s => `${Math.floor(s / 60)}:${String(Math.max(0, s) % 60).padStart(2, '0')}`
 
 export default function ExamenPublico() {
+  const servidorRef = useRef(false)
   const { cursoId } = useParams()
   const [esCampus, setEsCampus] = useState(false) // examen final de un curso del Campus
   // cargando | bloqueado | datos | instrucciones | examen | interrumpido | resultado
@@ -51,7 +53,11 @@ export default function ExamenPublico() {
     async function cargar() {
       const { data } = await supabase.from('cursos').select('*').eq('id', cursoId).single()
       setCurso(data)
-      const pregs = await getExamenPorCurso(cursoId)
+      // Las preguntas llegan del servidor SIN la respuesta correcta
+      const srvPregs = await examenServidor('preguntas', { curso_id: cursoId })
+      const conServidor = !srvPregs.sin_servidor
+      servidorRef.current = conServidor
+      const pregs = conServidor ? (srvPregs.preguntas || []) : await getExamenPorCurso(cursoId)
       setPreguntas(pregs)
 
       // ¿Viene un alumno con sesión activa desde su portal?
@@ -103,6 +109,18 @@ export default function ExamenPublico() {
         })
 
         // ¿Ya presentó este examen? Restaurar su resultado (evita doble registro al refrescar)
+        if (conServidor) {
+          const u = await examenServidor('ultimo', { curso_id: cursoId })
+          if (u.ok && !u.ninguno) {
+            setPreguntas(ps => conClaves(ps, u.claves))
+            setIntento(Number(u.intento) || 1)
+            setResultado({ correctas: u.correctas, total: u.total, calificacion: u.calificacion, aprobado: u.aprobado,
+              cert: u.cert ? { id_unico: u.cert.id_unico, fecha_curso: u.cert.fecha_curso } : null,
+              esDeEmpresa: !!(registro.empresa_id || registro.registrado_por_empresa), respuestas: u.respuestas || {} })
+            setFase('resultado')
+            return
+          }
+        }
         const { data: prevRes } = await supabase.from('resultados_examen')
           .select('*').eq('participante_id', registro.id).eq('curso_id', cursoId)
           .order('created_at', { ascending: false }).limit(1)
@@ -249,6 +267,19 @@ export default function ExamenPublico() {
     enviandoRef.current = true
     setLoading(true)
     try {
+    // Calificación y constancia en el servidor
+    if (servidorRef.current) {
+      const agId = new URLSearchParams(window.location.search).get('autogestivo')
+      const r = await examenServidor('enviar', { curso_id: cursoId, respuestas, intento, autogestivo_id: agId || undefined, nombre: participante.nombre })
+      if (r.sesion_vencida) { alert('Tu sesión venció. Tus respuestas no se perdieron: vuelve a entrar desde tu portal en otra pestaña y presiona Enviar de nuevo.'); return }
+      if (!r.ok) throw new Error(r.error || 'No se pudo enviar')
+      setPreguntas(ps => conClaves(ps, r.claves))
+      setResultado({ correctas: r.correctas, total: r.total, calificacion: r.calificacion, aprobado: r.aprobado, cert: r.cert || null,
+        esDeEmpresa: !!(alumno?.empresa_id || alumno?.registrado_por_empresa), respuestas: r.respuestas || { ...respuestas }, porTiempo: porTiempo === true })
+      setFinExamen(null)
+      setFase('resultado')
+      return
+    }
     let correctas = 0
     preguntas.forEach(p => {
       if (respuestas[p.id] !== undefined && Number(respuestas[p.id]) === Number(p.respuesta_correcta)) correctas++
@@ -362,7 +393,7 @@ export default function ExamenPublico() {
     setFinExamen(null)
     setFase('resultado')
     } catch (e) {
-      alert('Hubo un problema al enviar tu examen. Vuelve a intentarlo.')
+      alert(e?.message && !/fetch|network/i.test(e.message) ? e.message : 'Hubo un problema al enviar tu examen. Vuelve a intentarlo.')
     } finally {
       enviandoRef.current = false
       setLoading(false)

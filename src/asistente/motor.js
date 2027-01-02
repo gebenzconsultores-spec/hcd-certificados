@@ -197,8 +197,15 @@ export async function procesar({ texto = '', archivo = null, rol, ctx, estado, h
   }
 }
 
+const ACCIONES_QUE_MODIFICAN = ['crear_empresa', 'crear_examen', 'crear_curso', 'crear_curso_campus', 'alta_participante', 'asignar_curso', 'crear_cupon', 'otorgar_tokens']
+
 async function ejecutar(intencion, args, c) {
   const { rol, ctx, estado } = c
+  // Colaboradores del panel: el agente solo crea o modifica si el administrador principal les dio ese permiso
+  const p = ctx?.permisos
+  if (rol === 'admin' && p && p.rol !== 'principal' && ACCIONES_QUE_MODIFICAN.includes(intencion) && !(p.secciones || []).includes('agente')) {
+    return [bot('Tu cuenta puede consultar, pero crear o modificar desde el Asistente lo autoriza el administrador principal (Equipo y permisos → "Agente").')]
+  }
   switch (intencion) {
     case 'ayuda': return [bot(AYUDA[rol], { sugerencias: SUGERENCIAS[rol] })]
     case 'cotizacion': {

@@ -265,12 +265,14 @@ export async function loginAdmin(email, password) {
   const { data, error } = await supabase.auth.signInWithPassword({ email, password })
   if (error) throw error
   try { localStorage.setItem('hcd_admin_inicio', String(Date.now())) } catch (_) {} // se cierra a las 2 horas
+  // Una sola sesión por cuenta: al entrar aquí se cierra la que esté abierta en otro lugar
+  try { const { registrarSesionAdmin } = await import('./permisos.js'); await registrarSesionAdmin() } catch (_) {}
   return data
 }
 
 export async function logout() {
   await supabase.auth.signOut()
-  try { localStorage.removeItem('hcd_admin_inicio') } catch (_) {}
+  try { localStorage.removeItem('hcd_admin_inicio'); localStorage.removeItem('hcd_admin_sesion_id') } catch (_) {}
 }
 
 export async function getSession() {

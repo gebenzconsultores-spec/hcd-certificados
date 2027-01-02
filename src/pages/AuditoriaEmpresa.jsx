@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { examenServidor, conClaves } from '../lib/examen'
 import { generarQRBase64, construirHTMLCertificado } from '../lib/certificado'
 import JSZip from 'jszip'
 
@@ -109,9 +110,13 @@ export default function AuditoriaEmpresa({ empresa }) {
       const respFolder = carpeta.folder('respuestas_examenes')
       const cursoIds = [...new Set(datos.resultados.map(r => r.curso_id).filter(Boolean))]
       const preguntasPorCurso = {}
+      // Las respuestas correctas las entrega el servidor (solo de cursos con exámenes de esta empresa)
+      const k = await examenServidor('claves', { cursos: cursoIds })
       for (const cid of cursoIds) {
-        const { data: pregs } = await supabase.from('preguntas').select('*').eq('curso_id', cid).order('orden')
-        preguntasPorCurso[cid] = pregs || []
+        const { data: pregs } = k.sin_servidor
+          ? await supabase.from('preguntas').select('*').eq('curso_id', cid).order('orden')
+          : await supabase.from('preguntas').select('id, curso_id, orden, pregunta, tipo, opciones').eq('curso_id', cid).order('orden')
+        preguntasPorCurso[cid] = k.sin_servidor ? (pregs || []) : conClaves(pregs || [], k.claves || {})
       }
       for (const r of datos.resultados) {
         const pregs = preguntasPorCurso[r.curso_id] || []

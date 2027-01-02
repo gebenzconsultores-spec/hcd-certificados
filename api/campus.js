@@ -32,10 +32,27 @@ function archivoValido(leccionId, t) {
 const RE_PRIVADO = /^(?:https?:\/\/[^/]*(?:hablandocondatos\.com(?:\.mx)?|vercel\.app))?(\/campus\/[^?#]+\.(?:pdf|xlsx|xls|docx|pptx|zip))$/i
 const esPrivado = u => typeof u === 'string' && RE_PRIVADO.test(u.trim())
 const rutaPrivada = u => u.trim().match(RE_PRIVADO)[1]
+// Los PDF (manuales) solo se consultan en línea con el visor protegido: la liga nunca llega al navegador
+const esPdf = u => /\.pdf(?:$|[?#])/i.test(String(u || ''))
 function protegerLigas(l) {
+  if (esPdf(l.archivo_url)) return { ...l, archivo_url: null, visor: true }
   if (esPrivado(l.archivo_url)) return { ...l, archivo_url: `/api/campus?archivo=${l.id}&t=${firmarArchivo(l.id)}` }
   return l
 }
+
+// Lee el archivo (carpeta privada del servidor o liga de Storage) y lo devuelve como bytes
+async function leerArchivo(url) {
+  if (esPrivado(url)) {
+    const rel = path.normalize(decodeURIComponent(rutaPrivada(url))).replace(/^([/\\])+/, '')
+    if (rel.includes('..')) throw new Error('Ruta inválida')
+    return fs.readFile(path.join(process.cwd(), 'privado', rel))
+  }
+  if (!/^https:\/\//i.test(url)) throw new Error('Archivo no disponible')
+  const r = await fetch(url)
+  if (!r.ok) throw new Error(`No se pudo leer el archivo (${r.status})`)
+  return Buffer.from(await r.arrayBuffer())
+}
+const enviarPdf = (res, datos) => { res.setHeader('content-type', 'application/pdf'); res.setHeader('content-disposition', 'inline'); res.setHeader('x-content-type-options', 'nosniff'); return res.status(200).send(datos) }
 
 async function tieneAcceso(participanteId, autogestivoId) {
   const [curso] = await sb(`autogestivos?select=id,activo,solo_membresia&id=eq.${enc(autogestivoId)}&limit=1`)
@@ -75,6 +92,28 @@ export default async function handler(req, res) {
     let b = req.body
     if (typeof b === 'string') { try { b = JSON.parse(b) } catch (_) { b = {} } }
     b = b || {}
+    // Visor protegido: manual de una lección del Campus
+    if (b.accion === 'archivo') {
+      const quien = leerPase(b.pase)
+      if (quien?.t !== 'alumno') return res.status(401).json({ error: 'Tu sesión venció. Vuelve a entrar.' })
+      const [l] = await sb(`autogestivo_lecciones?select=id,autogestivo_id,archivo_url,vista_previa&id=eq.${enc(String(b.leccion_id || ''))}&limit=1`)
+      if (!l?.archivo_url) return res.status(404).json({ error: 'No encontrado' })
+      if (!l.vista_previa) { const a = await tieneAcceso(quien.id, l.autogestivo_id); if (!a.ok) return res.status(403).json({ error: a.motivo }) }
+      return enviarPdf(res, await leerArchivo(l.archivo_url))
+    }
+    // Visor protegido: manual de un curso presencial (solo si lo aprobó)
+    if (b.accion === 'manual_curso') {
+      const quien = leerPase(b.pase)
+      if (quien?.t !== 'alumno') return res.status(401).json({ error: 'Tu sesión venció. Vuelve a entrar.' })
+      const cid = enc(String(b.curso_id || ''))
+      const [cert] = await sb(`certificados?select=id&participante_id=eq.${enc(quien.id)}&curso_id=eq.${cid}&limit=1`)
+      const [apr] = cert ? [cert] : await sb(`resultados_examen?select=id&participante_id=eq.${enc(quien.id)}&curso_id=eq.${cid}&aprobado=is.true&limit=1`)
+      if (!apr) return res.status(403).json({ error: 'El manual se abre cuando apruebas el curso.' })
+      const [c] = await sb(`cursos?select=manual_url&id=eq.${cid}&limit=1`)
+      if (!c?.manual_url) return res.status(404).json({ error: 'Este curso no tiene manual.' })
+      return enviarPdf(res, await leerArchivo(c.manual_url))
+    }
+
     const cursoId = String(b.autogestivo_id || '')
     if (!/^[0-9a-f-]{36}$/i.test(cursoId)) return res.status(400).json({ error: 'Curso inválido' })
 
