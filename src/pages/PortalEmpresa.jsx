@@ -233,7 +233,7 @@ export function EmpresaDashboard() {
             {tab === 'empleados' && <TabEmpleados empresa={empresa} empleados={empleados} recargar={() => cargar(empresa)} />}
             {tab === 'cursos' && <TabCursos empresa={empresa} cursos={cursos} microcursos={microcursos} empleados={empleados} recargar={() => cargar(empresa)} />}
             {tab === 'asignaciones' && <TabAsignaciones asignaciones={asignaciones} empleados={empleados} empresa={empresa} recargar={() => cargar(empresa)} />}
-            {tab === 'cotizaciones' && <CotizacionesEmpresa empresa={empresa} irAsistente={texto => { setPedidoAsistente({ n: Date.now(), texto }); setTab('asistente') }} />}
+            {tab === 'cotizaciones' && <CotizacionesEmpresa empresa={empresa} />}
             {tab === 'auditoria' && <AuditoriaEmpresa empresa={empresa} />}
             {tab === 'matriz' && <MatrizHabilidades empresa={empresa} irA={setTab} />}
             {tab === 'preparacion' && <PreparacionAuditoria empresa={empresa} irA={setTab} />}

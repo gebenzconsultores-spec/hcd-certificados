@@ -3,7 +3,7 @@
 // Si sale bien se entrega un "pase" firmado que el portal manda en las acciones que cuidan algo
 // (girar la ruleta, gastar preguntas del Asistente, ver contraseñas de empleados, cambiar contraseña).
 import crypto from 'node:crypto'
-import { sesionConfigurada, firmarPase, leerPase, sb, enc, urlSupabase, refProyecto, firmarTokenDB, llavePublica, HORAS_PASE } from './_sesion.js'
+import { sesionConfigurada, firmarPase, leerPase, sb, enc, urlSupabase, refProyecto, firmarTokenDB, llavePublica, HORAS_PASE, subirArchivo } from './_sesion.js'
 
 const intentos = new Map() // ip -> [marcas de tiempo] (por instancia; frena ataques de fuerza bruta)
 function demasiadosIntentos(ip) {
@@ -127,6 +127,26 @@ const respuestas = {
     if (quien?.t !== 'alumno') return { error: 'Tu sesión venció. Vuelve a entrar para girar.', sesion_vencida: true }
     const r = await sb('rpc/ruleta_girar', { metodo: 'POST', cuerpo: { p_participante: quien.id } })
     return r?.error ? { error: r.error } : { ok: true, resultado: r }
+  },
+
+  // Foto de perfil del alumno (la imagen ya llega recortada a 512 px desde el navegador)
+  async foto(b, quien) {
+    if (quien?.t !== 'alumno') return { error: 'Tu sesión venció. Vuelve a entrar.', sesion_vencida: true }
+    const m = String(b.imagen || '').match(/^data:(image\/(?:webp|jpeg|png));base64,([A-Za-z0-9+/=]+)$/)
+    if (!m) return { error: 'La imagen no es válida. Usa una foto JPG, PNG o WebP.' }
+    const buf = Buffer.from(m[2], 'base64')
+    if (buf.length > 900 * 1024) return { error: 'La foto pesa demasiado. Elige otra.' }
+    const ext = m[1] === 'image/png' ? 'png' : m[1] === 'image/jpeg' ? 'jpg' : 'webp'
+    const publica = await subirArchivo('avatares', `${quien.id}.${ext}`, buf, m[1])
+    const foto_url = `${publica}?v=${Date.now()}`
+    await sb(`participantes?id=eq.${enc(quien.id)}`, { metodo: 'PATCH', cuerpo: { foto_url } })
+    return { ok: true, foto_url }
+  },
+
+  async ranking_visible(b, quien) {
+    if (quien?.t !== 'alumno') return { error: 'Tu sesión venció. Vuelve a entrar.', sesion_vencida: true }
+    await sb(`participantes?id=eq.${enc(quien.id)}`, { metodo: 'PATCH', cuerpo: { ranking_visible: !!b.visible } })
+    return { ok: true }
   },
 
   async asistente_consumir(b, quien) {

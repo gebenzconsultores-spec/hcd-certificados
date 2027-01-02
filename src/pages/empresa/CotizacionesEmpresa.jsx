@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { supabase } from '../../lib/supabase'
+import Asistente from '../../asistente/Asistente.jsx'
+import '../../asistente/asistente.css'
 import './empresa.css'
 
 const pesos = n => '$' + Number(n || 0).toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
@@ -8,7 +11,10 @@ const PASOS = ['Solicitud enviada', 'Cotización lista', 'Confirmada']
 const RAPIDAS = ['Cotizar Core Tools para 12 personas', 'Cotizar AMEF presencial en marzo', 'Cotizar la ruta de capacitación que armé']
 
 // Cotizaciones simples: el Asistente arma la solicitud; aquí solo se sigue y se confirma.
-export default function CotizacionesEmpresa({ empresa, irAsistente }) {
+export default function CotizacionesEmpresa({ empresa }) {
+  // Asistente de cotizaciones: gratis para todas las empresas (solo captura la solicitud para el administrador)
+  const [chat, setChat] = useState(null) // { n, texto }
+  const irAsistente = texto => setChat({ n: Date.now(), texto: /cotiz/i.test(texto) ? texto : `Quiero cotizar ${texto}` })
   const [solicitudes, setSolicitudes] = useState(null)
   const [cotizaciones, setCotizaciones] = useState([])
   const [subiendo, setSubiendo] = useState(null)
@@ -81,13 +87,21 @@ export default function CotizacionesEmpresa({ empresa, irAsistente }) {
 
   return (
     <div style={{ display: 'grid', gap: 18 }}>
+      {chat && createPortal(
+        <div className="asis-capa cr-claro">
+          <div className="asis-velo" onClick={() => { setChat(null); cargar() }} aria-hidden="true" />
+          <div className="asis-cajon" role="dialog" aria-modal="true" aria-label="Asistente de cotizaciones">
+            <Asistente key={chat.n} rol="empresa" ctx={{ empresa }} variante="panel" titulo="Cotizaciones" soloCotizacion
+              mensajeInicial={chat.texto || undefined} enfocar onCerrar={() => { setChat(null); cargar() }} />
+          </div>
+        </div>, document.body)}
       <section className="em-cta-ia" aria-label="Pedir cotización">
         <span className="em-cta-icono" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" /></svg></span>
         <div>
           <h2>Pide tu cotización platicando</h2>
-          <p>Dile al Asistente HCD qué curso, para cuántas personas y cuándo. Él arma la solicitud y se la envía a nuestro equipo.</p>
+          <p>Gratis e incluido para todas las empresas: dile al asistente de cotizaciones qué curso, para cuántas personas y cuándo. Arma la solicitud y se la envía a nuestro equipo.</p>
         </div>
-        <button type="button" className="em-btn-oro" onClick={() => irAsistente('Quiero una cotización')}>Pedir cotización</button>
+        <button type="button" className="em-btn-oro" onClick={() => setChat({ n: Date.now(), texto: null })}>Pedir cotización gratis</button>
         <div className="em-chips">{RAPIDAS.map(r => <button key={r} type="button" onClick={() => irAsistente(r)}>{r}</button>)}</div>
       </section>
 

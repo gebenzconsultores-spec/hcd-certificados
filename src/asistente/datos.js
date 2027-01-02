@@ -126,7 +126,12 @@ export async function buscarEmpresas(nombre) {
 }
 
 export async function crearSolicitud(datos) {
-  const { data, error } = await supabase.from('solicitudes_asistente').insert(datos).select().single()
+  let { data, error } = await supabase.from('solicitudes_asistente').insert(datos).select().single()
+  // Con la seguridad por sesión, quien no es dueño de la solicitud no puede leerla de vuelta: se guarda sin pedirla
+  if (error && /row-level security|permission denied/i.test(error.message || '')) {
+    const r = await supabase.from('solicitudes_asistente').insert(datos)
+    error = r.error; data = r.error ? null : { ...datos, folio: null }
+  }
   if (error) {
     if (/solicitudes_asistente/.test(error.message || '') && /(does not exist|schema cache)/i.test(error.message || '')) {
       throw new Error('Falta activar la tabla de solicitudes en la base de datos (archivo sql_asistente_y_seguridad.sql).')

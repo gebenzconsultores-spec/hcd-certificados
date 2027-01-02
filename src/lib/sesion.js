@@ -151,3 +151,22 @@ export async function claveAdmin(tabla, fila) {
   if (!fila) return null
   return (await clavesAdmin(tabla, [fila]))[fila.id] || null
 }
+
+// Foto de perfil del alumno: se recorta cuadrada a 512 px en el navegador y la sube el servidor
+export async function subirFotoPerfil(archivo) {
+  if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(archivo.type || '') && !/\.(jpe?g|png|webp)$/i.test(archivo.name || '')) return { error: 'Elige una foto JPG, PNG o WebP.' }
+  const url = URL.createObjectURL(archivo)
+  try {
+    const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => mal(new Error('No se pudo leer la foto.')); i.src = url })
+    const lado = Math.min(img.naturalWidth, img.naturalHeight)
+    const c = document.createElement('canvas'); c.width = 512; c.height = 512
+    c.getContext('2d').drawImage(img, (img.naturalWidth - lado) / 2, (img.naturalHeight - lado) / 2, lado, lado, 0, 0, 512, 512)
+    let datos = c.toDataURL('image/webp', 0.85)
+    if (!datos.startsWith('data:image/webp')) datos = c.toDataURL('image/jpeg', 0.85)
+    const r = await servidor('foto', { imagen: datos })
+    if (r.sin_servidor) return { error: 'La subida de fotos se activa en cuanto el servidor esté configurado.' }
+    return r
+  } catch (e) { return { error: e.message || 'No se pudo subir la foto.' } } finally { URL.revokeObjectURL(url) }
+}
+
+export const verseEnRanking = visible => servidor('ranking_visible', { visible })

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { borrarPase } from '../lib/sesion'
+import PerfilCompetencia from './estudiante/PerfilCompetencia.jsx'
 import { LinkTerminos } from './TerminosPrivacidad.jsx'
 import EvaluacionCursoForm from './EvaluacionCursoForm.jsx'
 import ModalCompartirLogro from './CompartirLogro.jsx'
@@ -201,6 +202,8 @@ export default function EstudianteDashboard() {
             <button type="button" className="est-miembro-btn" onClick={() => setVerBeneficios(true)}>{conMembresia ? 'Ver mis beneficios y recompensas' : 'Conoce todos los beneficios de ser miembro'}</button>
           </div>
         </div>
+
+        <PerfilCompetencia estudiante={estudiante} onActualizado={n => setEstudiante(e => { const x = { ...e, ...n }; try { sessionStorage.setItem('estudiante_portal', JSON.stringify(x)) } catch (_) {} return x })} />
 
         {!loading && <PanelInicioEstudiante estudiante={estudiante} certificados={certificados} conMembresia={conMembresia} onVerMembresia={() => setVerBeneficios(true)} />}
 

@@ -26,6 +26,10 @@ function cargar(fn) {
 
 // Públicas
 const Bienvenida = cargar(() => import('./pages/Bienvenida.jsx'))
+const SitioInicio = cargar(() => import('./sitio/SitioInicio.jsx'))
+const PaginaRanking = cargar(() => import('./sitio/PaginaRanking.jsx'))
+// En certificados.hablandocondatos.com la raíz sigue siendo el portal; en www (y el resto) es el sitio web
+const esDominioPortal = () => /^certificados\./i.test(window.location.hostname)
 const Login = cargar(() => import('./pages/Login.jsx'))
 const RestablecerPassword = cargar(() => import('./pages/RestablecerPassword.jsx'))
 const Verificar = cargar(() => import('./pages/Verificar.jsx'))
@@ -85,10 +89,13 @@ ReactDOM.createRoot(document.getElementById('root')).render(
         <Suspense fallback={<Cargando />}>
         <Routes>
           {/* ── PÚBLICAS ── */}
-          <Route path="/" element={<Bienvenida />} />
+          <Route path="/" element={esDominioPortal() ? <Bienvenida /> : <SitioInicio />} />
+          <Route path="/sitio" element={<SitioInicio />} />
+          <Route path="/portal" element={<Bienvenida />} />
+          <Route path="/ranking" element={<PaginaRanking />} />
           <Route path="/verificar/:idUnico" element={<Verificar />} />
           <Route path="/examen/:cursoId" element={<ExamenPublico />} />
-          <Route path="/cotizar" element={<RedirigirCotizar />} />
+          <Route path="/cotizar" element={<SitioInicio />} />
           <Route path="/campus" element={<Campus />} />
           <Route path="/campus/:slug" element={<CampusCurso />} />
           <Route path="/login" element={<Login />} />

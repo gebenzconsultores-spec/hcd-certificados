@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { procesar, saludo, yo, SUGERENCIAS } from './motor.js'
+import { procesar, saludo, yo, bot, SUGERENCIAS, esCotizacionGratis, procesarCotizacion } from './motor.js'
 import { iaDisponible, alCambiarIA } from './ia.js'
 import { estadoCuota, consumirPregunta } from './cuota.js'
 import { crearSolicitud } from './datos.js'
@@ -9,8 +9,12 @@ import './asistente.css'
 // Chat del Asistente HCD.
 // rol: 'empresa' | 'admin' | 'estudiante'
 // ctx: { empresa?, estudiante?, irA?(destino), descargarConstancia?(cert), alCambiarDatos?() }
-export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asistente HCD', mensajeInicial, onCerrar, enfocar }) {
-  const [mensajes, setMensajes] = useState(() => [saludo(rol, ctx)])
+const SUGERENCIAS_COTIZACION = ['Core Tools para 15 personas', 'AMEF presencial en marzo', 'Auditor interno IATF 16949', 'Lean Six Sigma Green Belt']
+const saludoCotizacion = () => bot('Hola, soy el asistente de cotizaciones de Hablando con Datos. Dime qué curso necesitas, para cuántas personas y cuándo; te hago unas preguntas rápidas y tu solicitud llega a un asesor que te envía la cotización formal. Es gratis.')
+
+// soloCotizacion: asistente de cotizaciones, gratis para todos; solo captura la solicitud y la manda al administrador.
+export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asistente HCD', mensajeInicial, onCerrar, enfocar, soloCotizacion = false }) {
+  const [mensajes, setMensajes] = useState(() => [soloCotizacion ? saludoCotizacion() : saludo(rol, ctx)])
   const [texto, setTexto] = useState('')
   const [pensando, setPensando] = useState(false)
   const [usadas, setUsadas] = useState(() => new Set())
@@ -27,7 +31,7 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
   const yaInicial = useRef(false)
 
   useEffect(() => alCambiarIA(setIa), [])
-  useEffect(() => { estadoCuota(rol, ctxRef.current).then(setCuota).catch(() => {}) }, [rol])
+  useEffect(() => { if (!soloCotizacion) estadoCuota(rol, ctxRef.current).then(setCuota).catch(() => {}) }, [rol, soloCotizacion])
   useEffect(() => { lista.current?.scrollTo({ top: lista.current.scrollHeight, behavior: 'smooth' }) }, [mensajes, pensando])
   useEffect(() => { if (enfocar) entrada.current?.focus() }, [enfocar])
   useEffect(() => {
@@ -45,6 +49,17 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
     setTexto('')
     setPensando(true)
     try {
+      if (soloCotizacion) {
+        const resp = await procesarCotizacion({ texto: limpio, rol, ctx: ctxRef.current, estado: estado.current, historial })
+        setMensajes(m => [...m, ...resp])
+        return
+      }
+      // Las cotizaciones no gastan preguntas del Asistente
+      if (!archivo && esCotizacionGratis(limpio, estado.current)) {
+        const resp = await procesarCotizacion({ texto: limpio, rol, ctx: ctxRef.current, estado: estado.current, historial })
+        setMensajes(m => [...m, ...resp])
+        return
+      }
       const c = await consumirPregunta(rol, ctxRef.current).catch(() => null)
       if (c) setCuota(c)
       if (c && c.permitido === false) { setMensajes(m => [...m, { ...mensajeLimite(rol, c, ctxRef.current), limite: true }]); return }
@@ -83,7 +98,7 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
     if (!sinAcceso) return
     setMensajes(m => m.some(x => x.limite) ? m : [...m, { ...mensajeLimite(rol, cuota, ctxRef.current), limite: true }])
   }, [sinAcceso]) // eslint-disable-line react-hooks/exhaustive-deps
-  const sugerenciasIniciales = mensajes.length <= 1 && !sinAcceso ? SUGERENCIAS[rol] : null
+  const sugerenciasIniciales = mensajes.length <= 1 ? (soloCotizacion ? SUGERENCIAS_COTIZACION : !sinAcceso ? SUGERENCIAS[rol] : ['Quiero cotizar un curso']) : null
 
   return (
     <section className={`asis asis-${variante}`} aria-label={titulo}>
@@ -93,7 +108,7 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
           <div style={{ minWidth: 0 }}>
             <h2 className="cr-titulo" style={{ fontSize: variante === 'pagina' ? 26 : 18, margin: 0 }}>{titulo}</h2>
             <p className="cr-suave" style={{ fontSize: 13, margin: '2px 0 0' }}>
-              {cuota && !cuota.ilimitado && cuota.restantes !== undefined && cuota.restantes !== null
+              {soloCotizacion ? 'Gratis · tu solicitud llega a un asesor de HCD' : cuota && !cuota.ilimitado && cuota.restantes !== undefined && cuota.restantes !== null
                 ? <span className="asis-cuota">{cuota.restantes === 0 ? (!cuota.limite ? (rol === 'estudiante' ? 'Exclusivo para miembros' : rol === 'empresa' ? 'Disponible con plan de pago' : 'Sin acceso') : 'Sin preguntas de prueba') : `${cuota.restantes} ${cuota.restantes === 1 ? 'pregunta' : 'preguntas'} de prueba`}</span>
                 : <>{ia === true ? 'IA conectada' : ia === false ? 'Modo de prueba' : 'Pídele lo que harías a mano'} · confirmas antes de guardar</>}
             </p>
@@ -116,8 +131,8 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
         )}
       </div>
 
-      <form className="asis-entrada" onSubmit={e => { e.preventDefault(); if (!sinAcceso) enviar(texto) }} aria-disabled={sinAcceso || undefined} style={sinAcceso ? { opacity: .55, pointerEvents: 'none' } : undefined}>
-        {rol !== 'estudiante' && (
+      <form className="asis-entrada" onSubmit={e => { e.preventDefault(); enviar(texto) }}>
+        {rol !== 'estudiante' && rol !== 'publico' && !soloCotizacion && (
           <>
             <input ref={archivoRef} type="file" accept={rol === 'admin' ? '.xlsx,.xls,.csv,.pdf,.docx,.txt,.md' : '.xlsx,.xls,.csv'} onChange={alElegirArchivo} hidden />
             <button type="button" className="asis-icono" onClick={() => archivoRef.current?.click()} aria-label={rol === 'admin' ? 'Adjuntar Excel (lista de personas) o PDF/Word (para crear un curso)' : 'Adjuntar archivo de Excel o CSV'} disabled={pensando}><IconoClip /></button>
@@ -125,7 +140,7 @@ export default function Asistente({ rol, ctx, variante = 'pagina', titulo = 'Asi
         )}
         <label htmlFor={`asis-texto-${rol}-${variante}`} className="asis-oculto">Mensaje para el asistente</label>
         <input id={`asis-texto-${rol}-${variante}`} ref={entrada} className="asis-texto" value={texto} onChange={e => setTexto(e.target.value)}
-          placeholder={rol === 'estudiante' ? 'Escribe tu pregunta…' : 'Escribe o adjunta un Excel…'} autoComplete="off" maxLength={1500} />
+          placeholder={soloCotizacion ? 'Ej. Core Tools para 15 personas en marzo' : rol === 'estudiante' ? 'Escribe tu pregunta…' : 'Escribe o adjunta un Excel…'} autoComplete="off" maxLength={1500} />
         <button type="submit" className="cr-btn asis-enviar" disabled={pensando || !texto.trim()} aria-label="Enviar mensaje"><IconoEnviar /><span>Enviar</span></button>
       </form>
     </section>

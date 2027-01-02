@@ -100,6 +100,21 @@ export function llavePublica() {
   return process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.SUPABASE_PUBLISHABLE_KEY || ''
 }
 
+// Sube un archivo a Supabase Storage con la llave secreta (reemplaza si ya existe)
+export async function subirArchivo(bucket, ruta, buffer, tipo) {
+  const url = urlSupabase()
+  let ultimo = null
+  for (const llave of (llaveQueFunciona ? [llaveQueFunciona] : llavesSecretas())) {
+    const headers = { apikey: llave, 'content-type': tipo, 'x-upsert': 'true', 'cache-control': '3600' }
+    if (!/^sb_/.test(llave)) headers.authorization = `Bearer ${llave}`
+    const r = await fetch(`${url}/storage/v1/object/${bucket}/${ruta}`, { method: 'POST', headers, body: buffer })
+    if (r.status === 401 || r.status === 403) { ultimo = r; continue }
+    if (!r.ok) { const e = new Error(`Storage ${r.status}: ${(await r.text()).slice(0, 160)}`); e.status = r.status; throw e }
+    return `${url}/storage/v1/object/public/${bucket}/${ruta}`
+  }
+  const e = new Error('La llave secreta no fue aceptada por Storage'); e.status = ultimo?.status || 401; throw e
+}
+
 export function refProyecto(u) {
   const m = String(u || '').match(/https?:\/\/([a-z0-9]+)\.supabase\.co/i)
   return m ? m[1] : null

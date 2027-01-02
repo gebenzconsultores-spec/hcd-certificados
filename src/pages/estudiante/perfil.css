@@ -1,0 +1,24 @@
+.pcx { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; margin: 0 0 24px; padding: 18px; border-radius: 26px;
+  background: radial-gradient(80% 120% at 100% 0%, rgba(246,215,139,.25), transparent 60%), linear-gradient(140deg, #fff, #fbf3f4); border: 1px solid #efdfe3; box-shadow: 0 24px 50px -40px rgba(60,10,20,.6); }
+.pcx-yo { display: flex; gap: 18px; align-items: flex-start; }
+.pcx-foto { display: grid; justify-items: center; gap: 6px; background: none; border: none; padding: 0; cursor: pointer; font: 700 12px 'Inter', sans-serif; color: #8B1A1A; }
+.pcx-foto .rk-avatar { box-shadow: 0 0 0 4px #fff, 0 0 0 6px #f1d99a; }
+.pcx-foto:focus-visible { outline: 3px solid #e0b45a; outline-offset: 4px; border-radius: 16px; }
+.pcx-datos { display: grid; gap: 4px; min-width: 0; }
+.pcx-pos { font: 800 30px 'Plus Jakarta Sans', sans-serif; color: #1a1114; }
+.pcx-pos small { font-size: 15px; color: #7a676d; font-weight: 600; }
+.pcx-pos-sin { font-size: 24px; color: #8B1A1A; }
+.pcx-datos p { margin: 0; color: #5e4a50; font-size: 14px; line-height: 1.5; }
+.pcx-acc { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-top: 8px; }
+.pcx-check { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: #5e4a50; }
+.pcx-check input { width: 18px; height: 18px; accent-color: #8B1A1A; }
+@media (max-width: 860px) { .pcx { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .pcx-yo { flex-direction: column; align-items: center; text-align: center; } .pcx-acc { justify-content: center; } .pcx-check { justify-content: center; } }
+:root[data-tema="oscuro"] .pcx { background: #241a1d; border-color: #3a2a2f; }
+:root[data-tema="oscuro"] .pcx-pos, :root[data-tema="oscuro"] .rk-nombre { color: #f3e9eb; }
+:root[data-tema="oscuro"] .pcx-datos p, :root[data-tema="oscuro"] .pcx-check { color: #d8c8cc; }
+:root[data-tema="oscuro"] .rk-lista li { background: #2d2125; border-color: #3a2a2f; }
+
+.pcx a.pcx-btn { display: inline-flex; align-items: center; min-height: 42px; padding: 0 18px; border-radius: 999px; background: #8B1A1A; color: #fff; font: 700 14px 'Inter', sans-serif; text-decoration: none; }
+.pcx a.pcx-btn:hover { background: #6f1414; }
+.pcx a.pcx-liga { color: #8B1A1A; font: 700 14px 'Inter', sans-serif; text-decoration: none; }

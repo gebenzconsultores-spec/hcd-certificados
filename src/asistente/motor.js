@@ -702,5 +702,21 @@ async function enviarSolicitud({ ctx, estado, historial }) {
   })]
 }
 
+// ── Cotizaciones: siempre gratis (solo capturan la solicitud que llega al administrador) ──
+export function esCotizacionGratis(texto, estado) {
+  if (estado?.flujo?.tipo === 'cotizacion') return true
+  return /(cotiz|presupuesto|cuanto cuesta|precio de|quiero (un|el|tomar) curso|necesito (un|el) curso|capacitacion para|curso para \d+)/.test(normalizar(texto || ''))
+}
+
+export async function procesarCotizacion({ texto = '', rol, ctx, estado, historial }) {
+  try {
+    if (estado.flujo?.tipo === 'cotizacion') return await continuarCotizacion({ texto, ctx, estado, historial })
+    estado.flujo = nuevoFlujo(rol, ctx)
+    return await continuarCotizacion({ texto, ctx, estado, historial, args: {}, inicio: true })
+  } catch (e) {
+    return [bot('Algo falló al guardar tu solicitud: ' + (e.message || 'error') + '. Escríbenos por WhatsApp al 222 354 9353.', { error: true })]
+  }
+}
+
 // Para pruebas: permite que la interfaz muestre el número de personas detectado
 export const _interno = { intencionPorReglas, argsConstancia, argsTokens, extraerPersonas }
